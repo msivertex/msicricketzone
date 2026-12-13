@@ -1,0 +1,218 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable Hardened Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Entity Validators
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'language', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'language', 'activeMatchId', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && (!('photoURL' in data) || data.photoURL == null || (data.photoURL is string && data.photoURL.size() <= 500))
+        && data.language in ['en', 'bn', 'mixed']
+        && (!('activeMatchId' in data) || data.activeMatchId == null || (data.activeMatchId is string && data.activeMatchId.size() <= 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTeam(data, userId, teamId) {
+      return data.keys().hasAll(['id', 'ownerId', 'name', 'shortName', 'accent', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'name', 'shortName', 'accent', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.id == teamId
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.shortName is string && data.shortName.size() >= 1 && data.shortName.size() <= 8
+        && data.accent in ['emerald', 'amber']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPlayer(data, userId, playerId) {
+      return data.keys().hasAll(['id', 'ownerId', 'teamId', 'name', 'age', 'role', 'battingStyle', 'bowlingStyle', 'jerseyNumber', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'teamId', 'name', 'age', 'role', 'battingStyle', 'bowlingStyle', 'photoUrl', 'jerseyNumber', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.id == playerId
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && isValidId(data.teamId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.age is int && data.age >= 10 && data.age <= 75
+        && data.role in ['Batsman', 'Bowler', 'All-rounder', 'Wicket-keeper']
+        && data.battingStyle in ['Right-hand Bat', 'Left-hand Bat']
+        && data.bowlingStyle is string && data.bowlingStyle.size() >= 1 && data.bowlingStyle.size() <= 60
+        && (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500))
+        && data.jerseyNumber is int && data.jerseyNumber >= 0 && data.jerseyNumber <= 999
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMatch(data, userId, matchId) {
+      return data.keys().hasAll(['id', 'ownerId', 'title', 'status', 'rules', 'teams', 'currentInningsIndex', 'innings', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'title', 'status', 'rules', 'teams', 'currentInningsIndex', 'innings', 'target', 'resultText', 'toss', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.id == matchId
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 150
+        && data.status in ['live', 'innings_break', 'completed']
+        && data.rules is map
+        && data.rules.keys().hasAll(['oversLimit', 'playersPerSide', 'wideExtraRun', 'noBallExtraRun', 'autoRotateStrike'])
+        && data.rules.keys().hasOnly(['oversLimit', 'playersPerSide', 'wideExtraRun', 'noBallExtraRun', 'autoRotateStrike'])
+        && data.rules.oversLimit is int && data.rules.oversLimit >= 1 && data.rules.oversLimit <= 50
+        && data.rules.playersPerSide is int && data.rules.playersPerSide >= 2 && data.rules.playersPerSide <= 15
+        && data.rules.wideExtraRun is bool
+        && data.rules.noBallExtraRun is bool
+        && data.rules.autoRotateStrike is bool
+        && data.teams is list && data.teams.size() == 2
+        && data.currentInningsIndex is int && (data.currentInningsIndex == 0 || data.currentInningsIndex == 1)
+        && data.innings is list && data.innings.size() >= 1 && data.innings.size() <= 2
+        && (!('target' in data) || data.target == null || (data.target is int && data.target >= 0 && data.target <= 5000))
+        && (!('resultText' in data) || data.resultText == null || (data.resultText is string && data.resultText.size() <= 300))
+        && (!('toss' in data) || data.toss == null || data.toss is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // User Profile (PII isolated strictly to owner)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'language', 'activeMatchId', 'updatedAt']);
+
+      allow delete: if false;
+
+      // Teams Subcollection
+      match /teams/{teamId} {
+        allow get: if isValidId(userId) && isValidId(teamId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId)
+          && isValidId(teamId)
+          && isVerifiedOwner(userId)
+          && isValidTeam(incoming(), userId, teamId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isValidId(userId)
+          && isValidId(teamId)
+          && isVerifiedOwner(userId)
+          && isValidTeam(incoming(), userId, teamId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'shortName', 'accent', 'updatedAt']);
+
+        allow delete: if isValidId(userId) && isValidId(teamId) && isVerifiedOwner(userId);
+      }
+
+      // Players Subcollection
+      match /players/{playerId} {
+        allow get: if isValidId(userId) && isValidId(playerId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId)
+          && isValidId(playerId)
+          && isVerifiedOwner(userId)
+          && isValidPlayer(incoming(), userId, playerId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isValidId(userId)
+          && isValidId(playerId)
+          && isVerifiedOwner(userId)
+          && isValidPlayer(incoming(), userId, playerId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['teamId', 'name', 'age', 'role', 'battingStyle', 'bowlingStyle', 'photoUrl', 'jerseyNumber', 'updatedAt']);
+
+        allow delete: if isValidId(userId) && isValidId(playerId) && isVerifiedOwner(userId);
+      }
+
+      // Matches Subcollection
+      match /matches/{matchId} {
+        allow get: if isValidId(userId) && isValidId(matchId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId)
+          && isValidId(matchId)
+          && isVerifiedOwner(userId)
+          && isValidMatch(incoming(), userId, matchId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isValidId(userId)
+          && isValidId(matchId)
+          && isVerifiedOwner(userId)
+          && isValidMatch(incoming(), userId, matchId)
+          && existing().status != 'completed'
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            (incoming().diff(existing()).affectedKeys().hasOnly(['title', 'rules', 'teams', 'toss', 'updatedAt'])) ||
+            (incoming().diff(existing()).affectedKeys().hasOnly(['title', 'status', 'rules', 'teams', 'currentInningsIndex', 'innings', 'target', 'resultText', 'toss', 'updatedAt']))
+          );
+
+        allow delete: if isValidId(userId) && isValidId(matchId) && isVerifiedOwner(userId);
+      }
+    }
+  }
+}

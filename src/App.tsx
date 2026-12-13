@@ -1,0 +1,1081 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  onAuthStateChanged,
+  signInWithPopup,
+  signOut,
+  User,
+} from 'firebase/auth';
+import {
+  ArrowLeft,
+  CheckCircle2,
+  ClipboardList,
+  CloudOff,
+  History,
+  LogIn,
+  Plus,
+  Radio,
+  Settings,
+  Users,
+} from 'lucide-react';
+import { AccountModal } from './components/AccountModal';
+import { ActivePlayersPanel } from './components/ActivePlayersPanel';
+import { BowlerSelectorModal } from './components/BowlerSelectorModal';
+import { BrandWordmark } from './components/BrandWordmark';
+import { BroadcastScoreboard } from './components/BroadcastScoreboard';
+import { MatchHistoryTab } from './components/MatchHistoryTab';
+import { MatchSetupTab } from './components/MatchSetupTab';
+import { NewMatchModal } from './components/NewMatchModal';
+import { PWAInstallButton } from './components/PWAInstallButton';
+import { ScorecardTab } from './components/ScorecardTab';
+import { ScoringConsole } from './components/ScoringConsole';
+import { SquadDirectoryTab } from './components/SquadDirectoryTab';
+import { StartInningsModal } from './components/StartInningsModal';
+import { WicketModal } from './components/WicketModal';
+import { BRAND_LOGO_URL } from './constants/brand';
+import {
+  createDemoMatchWithUndo,
+  isLegacyPlayerId,
+  matchHasLegacyPlayers,
+} from './data/demoData';
+import { auth, googleProvider } from './firebase';
+import { AppLanguage, getTranslations } from './i18n/translations';
+import {
+  AccountWorkspaceData,
+  deleteMatchFromCloud,
+  deletePlayerFromCloud,
+  ensureUserProfile,
+  loadCloudMatches,
+  loadCloudTeamsAndPlayers,
+  loadLocalAccountWorkspace,
+  mergeCloudTeamsIntoMatch,
+  saveLocalAccountWorkspace,
+  saveMatchToCloud,
+  syncPlayerToCloud,
+  syncTeamToCloud,
+  SyncStatus,
+  updateUserPreferences,
+} from './services/cloudSyncService';
+import {
+  MatchRules,
+  MatchSnapshot,
+  MatchState,
+  MatchToss,
+  Player,
+  ScoringInput,
+  Team,
+} from './types/cricket';
+import {
+  applyDelivery,
+  cloneMatchSnapshot,
+  collectPlayerPool,
+  createInitialInnings,
+  getTeamById,
+  setCurrentBowler,
+  startSecondInnings,
+  swapStrikeManually,
+} from './utils/cricketEngine';
+
+type AppTab = 'live' | 'scorecard' | 'history' | 'squads' | 'setup';
+
+const MAX_UNDO_HISTORY = 80;
+
+function upsertMatchInHistory(history: MatchState[], match: MatchState): MatchState[] {
+  const idx = history.findIndex((m) => m.id === match.id);
+  if (idx === -1) return [match, ...history];
+  const copy = [...history];
+  copy[idx] = match;
+  return copy;
+}
+
+function buildInitialGuestWorkspace(): AccountWorkspaceData {
+  const local = loadLocalAccountWorkspace(null);
+  if (local) return local;
+  const demo = createDemoMatchWithUndo();
+  return {
+    language: 'mixed',
+    match: demo.match,
+    undoStack: demo.undoStack,
+    matchHistory: [demo.match],
+  };
+}
+
+export default function App() {
+  const [user, setUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>('local_only');
+
+  const [workspace, setWorkspace] = useState<AccountWorkspaceData>(() =>
+    buildInitialGuestWorkspace()
+  );
+
+  const [activeTab, setActiveTab] = useState<AppTab>('live');
+  const [scorecardMatchId, setScorecardMatchId] = useState<string | null>(null);
+
+  const [wicketModalOpen, setWicketModalOpen] = useState(false);
+  const [bowlerModalMode, setBowlerModalMode] = useState<
+    'end_of_over' | 'manual' | null
+  >(null);
+  const [secondInningsModalOpen, setSecondInningsModalOpen] = useState(false);
+  const [newMatchModalOpen, setNewMatchModalOpen] = useState(false);
+  const [accountModalOpen, setAccountModalOpen] = useState(false);
+
+  const cloudSaveTimerRef = useRef<number | null>(null);
+  const skipNextCloudSaveRef = useRef(false);
+
+  const { match, undoStack, matchHistory, language } = workspace;
+  const t = getTranslations(language);
+
+  // Sync workspace to per-account localStorage immediately on every change
+  useEffect(() => {
+    saveLocalAccountWorkspace(user?.uid ?? null, workspace);
+  }, [workspace, user?.uid]);
+
+  // Debounced Firestore sync when signed in
+  useEffect(() => {
+    if (!authReady || !user) return;
+    if (skipNextCloudSaveRef.current) {
+      skipNextCloudSaveRef.current = false;
+      return;
+    }
+
+    if (cloudSaveTimerRef.current) {
+      window.clearTimeout(cloudSaveTimerRef.current);
+    }
+
+    cloudSaveTimerRef.current = window.setTimeout(async () => {
+      if (!navigator.onLine) {
+        setSyncStatus('offline_synced');
+        return;
+      }
+      setSyncStatus('syncing');
+      try {
+        await saveMatchToCloud(user.uid, match);
+        setSyncStatus('saved_gmail');
+      } catch {
+        setSyncStatus('offline_synced');
+      }
+    }, 1500);
+
+    return () => {
+      if (cloudSaveTimerRef.current) {
+        window.clearTimeout(cloudSaveTimerRef.current);
+      }
+    };
+  }, [match, user, authReady]);
+
+  // Listen to Firebase Auth state & hydrate per-account cloud + local data
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+      setUser(firebaseUser);
+      setAuthReady(true);
+      setAuthError(null);
+
+      if (!firebaseUser) {
+        const guestData = buildInitialGuestWorkspace();
+        skipNextCloudSaveRef.current = true;
+        setWorkspace(guestData);
+        setSyncStatus('local_only');
+        return;
+      }
+
+      // Immediately load this Gmail account's local cache if available
+      const localAcct = loadLocalAccountWorkspace(firebaseUser.uid);
+      if (localAcct) {
+        skipNextCloudSaveRef.current = true;
+        setWorkspace(localAcct);
+      }
+
+      setSyncStatus('syncing');
+      try {
+        const seedSource = localAcct ?? workspace;
+        const cloudLang = await ensureUserProfile(
+          firebaseUser,
+          seedSource.language,
+          seedSource.match.id
+        );
+
+        const [cloudMatches, cloudTeams] = await Promise.all([
+          loadCloudMatches(firebaseUser.uid),
+          loadCloudTeamsAndPlayers(firebaseUser.uid),
+        ]);
+
+        // Detect legacy 22-player seed (dhk_*/ctg_*) in Firestore & replace cleanly once
+        const cloudAllPlayers = cloudTeams
+          ? cloudTeams.flatMap((ct) => ct.players)
+          : [];
+        const hasLegacyCloudPlayers = cloudAllPlayers.some((p) =>
+          isLegacyPlayerId(p.id)
+        );
+        const hasNewPoolPlayers = cloudAllPlayers.some((p) =>
+          p.id.startsWith('pool_')
+        );
+
+        let effectiveCloudTeams = cloudTeams;
+        let effectiveCloudMatches = cloudMatches;
+
+        if (hasLegacyCloudPlayers && !hasNewPoolPlayers) {
+          // Delete stale legacy default player docs from Firestore
+          for (const legacyP of cloudAllPlayers) {
+            if (isLegacyPlayerId(legacyP.id)) {
+              await deletePlayerFromCloud(firebaseUser.uid, legacyP.id).catch(
+                () => {}
+              );
+            }
+          }
+          // Delete stale legacy demo match from Firestore if it holds legacy IDs
+          for (const m of cloudMatches) {
+            if (m.id === 'match_demo_001' && matchHasLegacyPlayers(m)) {
+              await deleteMatchFromCloud(firebaseUser.uid, m.id).catch(() => {});
+            }
+          }
+
+          const fresh = createDemoMatchWithUndo();
+          for (const team of fresh.match.teams) {
+            await syncTeamToCloud(firebaseUser.uid, team);
+            for (const player of team.players) {
+              await syncPlayerToCloud(firebaseUser.uid, player, team.id);
+            }
+          }
+          await saveMatchToCloud(firebaseUser.uid, fresh.match);
+
+          effectiveCloudTeams = fresh.match.teams;
+          effectiveCloudMatches = [
+            fresh.match,
+            ...cloudMatches.filter(
+              (m) => !(m.id === 'match_demo_001' && matchHasLegacyPlayers(m))
+            ),
+          ];
+        } else if (!cloudTeams) {
+          // Seed clean 29-player teams & players on first sign-in for this account
+          for (const team of seedSource.match.teams) {
+            await syncTeamToCloud(firebaseUser.uid, team);
+            for (const player of team.players) {
+              await syncPlayerToCloud(firebaseUser.uid, player, team.id);
+            }
+          }
+        }
+
+        // Merge cloud matches with local account matches (excluding legacy demo match)
+        const mergedMap = new Map<string, MatchState>();
+        for (const m of seedSource.matchHistory) {
+          if (!(m.id === 'match_demo_001' && matchHasLegacyPlayers(m))) {
+            mergedMap.set(m.id, m);
+          }
+        }
+        for (const m of effectiveCloudMatches) {
+          if (!(m.id === 'match_demo_001' && matchHasLegacyPlayers(m))) {
+            mergedMap.set(m.id, m);
+          }
+        }
+
+        if (effectiveCloudMatches.length === 0) {
+          await saveMatchToCloud(firebaseUser.uid, seedSource.match);
+          mergedMap.set(seedSource.match.id, seedSource.match);
+        }
+
+        const mergedHistory = Array.from(mergedMap.values()).sort(
+          (a, b) => b.createdAt - a.createdAt
+        );
+        const preferredMatchId =
+          hasLegacyCloudPlayers && !hasNewPoolPlayers
+            ? 'match_demo_001'
+            : seedSource.match.id;
+        const latestMatch =
+          mergedHistory.find((m) => m.id === preferredMatchId) ??
+          mergedHistory[0] ??
+          seedSource.match;
+
+        // Merge cloudTeams into latestMatch if cloud has updated squad/player records
+        const resolvedMatch: MatchState =
+          effectiveCloudTeams && effectiveCloudTeams.length === 2
+            ? {
+                ...latestMatch,
+                teams: mergeCloudTeamsIntoMatch(
+                  latestMatch.teams,
+                  effectiveCloudTeams
+                ),
+              }
+            : latestMatch;
+
+        skipNextCloudSaveRef.current = true;
+        setWorkspace({
+          language: cloudLang || seedSource.language,
+          match: resolvedMatch,
+          undoStack: localAcct?.undoStack ?? [],
+          matchHistory: mergedHistory,
+        });
+        setSyncStatus('saved_gmail');
+      } catch {
+        setSyncStatus('offline_synced');
+      }
+    });
+
+    return unsubscribe;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleSignIn = async () => {
+    setAuthBusy(true);
+    setAuthError(null);
+    try {
+      await signInWithPopup(auth, googleProvider);
+      setAccountModalOpen(false);
+    } catch (err) {
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code ?? '')
+          : '';
+      const msg = err instanceof Error ? err.message : String(err);
+      if (code === 'auth/popup-closed-by-user' || msg.includes('popup-closed')) {
+        setAuthError('Sign-in popup was closed. Please tap Sign in again.');
+      } else if (code === 'auth/popup-blocked' || msg.includes('popup-blocked')) {
+        setAuthError(
+          'Browser blocked the Google popup. Please allow popups or open the app in a standalone tab.'
+        );
+      } else if (code === 'auth/unauthorized-domain') {
+        setAuthError(
+          'This preview domain is not authorized in Firebase Auth yet. Your matches still save locally offline.'
+        );
+      } else {
+        setAuthError(msg);
+      }
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    try {
+      await signOut(auth);
+      setAccountModalOpen(false);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleManualSync = useCallback(async () => {
+    if (!user) return;
+    setSyncStatus('syncing');
+    try {
+      await saveMatchToCloud(user.uid, match);
+      for (const team of match.teams) {
+        await syncTeamToCloud(user.uid, team);
+        for (const p of team.players) {
+          await syncPlayerToCloud(user.uid, p, team.id);
+        }
+      }
+      setSyncStatus('saved_gmail');
+    } catch {
+      setSyncStatus('offline_synced');
+    }
+  }, [user, match]);
+
+  const handleChangeLanguage = (lang: AppLanguage) => {
+    setWorkspace((prev) => ({ ...prev, language: lang }));
+    if (user) {
+      updateUserPreferences(user.uid, { language: lang }).catch(() => {
+        setSyncStatus('offline_synced');
+      });
+    }
+  };
+
+  const commitWithUndo = (updater: (prev: MatchState) => MatchState) => {
+    setWorkspace((prev) => {
+      const snap = cloneMatchSnapshot(prev.match);
+      const nextMatch = updater(prev.match);
+      if (nextMatch === prev.match) return prev;
+      const nextStack = [...prev.undoStack, snap].slice(-MAX_UNDO_HISTORY);
+      return {
+        ...prev,
+        match: nextMatch,
+        undoStack: nextStack,
+        matchHistory: upsertMatchInHistory(prev.matchHistory, nextMatch),
+      };
+    });
+  };
+
+  const handleScore = (input: ScoringInput) => {
+    const prevInn = match.innings[match.currentInningsIndex];
+    const wasNeedingBowler = Boolean(prevInn?.needsNextBowler);
+
+    const snap = cloneMatchSnapshot(match);
+    const nextMatch = applyDelivery(match, input);
+    if (nextMatch === match) return;
+
+    const nextInn = nextMatch.innings[nextMatch.currentInningsIndex];
+    const nowNeedsBowler = Boolean(nextInn?.needsNextBowler);
+
+    setWorkspace((prev) => ({
+      ...prev,
+      match: nextMatch,
+      undoStack: [...prev.undoStack, snap].slice(-MAX_UNDO_HISTORY),
+      matchHistory: upsertMatchInHistory(prev.matchHistory, nextMatch),
+    }));
+
+    if (!wasNeedingBowler && nowNeedsBowler && nextMatch.status === 'live') {
+      setBowlerModalMode('end_of_over');
+    }
+  };
+
+  const handleUndo = () => {
+    setWorkspace((prev) => {
+      if (prev.undoStack.length === 0) return prev;
+      const lastSnap = prev.undoStack[prev.undoStack.length - 1];
+      const nextStack = prev.undoStack.slice(0, -1);
+      const restoredMatch: MatchState = {
+        ...prev.match,
+        status: lastSnap.status,
+        currentInningsIndex: lastSnap.currentInningsIndex,
+        innings: lastSnap.innings,
+        target: lastSnap.target,
+        resultText: lastSnap.resultText,
+      };
+      return {
+        ...prev,
+        match: restoredMatch,
+        undoStack: nextStack,
+        matchHistory: upsertMatchInHistory(prev.matchHistory, restoredMatch),
+      };
+    });
+    setBowlerModalMode(null);
+    setWicketModalOpen(false);
+  };
+
+  const handleSwapStrike = () => {
+    commitWithUndo((m) => swapStrikeManually(m));
+  };
+
+  const handleSelectBowler = (bowlerId: string) => {
+    commitWithUndo((m) => setCurrentBowler(m, bowlerId));
+    setBowlerModalMode(null);
+  };
+
+  const handleStartSecondInnings = (
+    strikerId: string,
+    nonStrikerId: string,
+    bowlerId: string
+  ) => {
+    commitWithUndo((m) =>
+      startSecondInnings(m, strikerId, nonStrikerId, bowlerId)
+    );
+    setSecondInningsModalOpen(false);
+    setActiveTab('live');
+  };
+
+  const handleUpdateTeam = (
+    teamId: string,
+    name: string,
+    shortName: string
+  ) => {
+    let updatedTeam: Team | undefined;
+    setWorkspace((prev) => {
+      const nextTeams = prev.match.teams.map((tItem) => {
+        if (tItem.id !== teamId) return tItem;
+        updatedTeam = { ...tItem, name, shortName };
+        return updatedTeam;
+      }) as [Team, Team];
+      const nextMatch = { ...prev.match, teams: nextTeams };
+      return {
+        ...prev,
+        match: nextMatch,
+        matchHistory: upsertMatchInHistory(prev.matchHistory, nextMatch),
+      };
+    });
+    if (user && updatedTeam) {
+      syncTeamToCloud(user.uid, updatedTeam).catch(() =>
+        setSyncStatus('offline_synced')
+      );
+    }
+  };
+
+  const handleSavePlayer = (
+    teamId: string,
+    player: Player,
+    isNew: boolean
+  ) => {
+    setWorkspace((prev) => {
+      const nextTeams = prev.match.teams.map((tItem) => {
+        if (tItem.id !== teamId) return tItem;
+        const players = isNew
+          ? [...tItem.players, player]
+          : tItem.players.map((p) => (p.id === player.id ? player : p));
+        return { ...tItem, players };
+      }) as [Team, Team];
+      const nextMatch = { ...prev.match, teams: nextTeams };
+      return {
+        ...prev,
+        match: nextMatch,
+        matchHistory: upsertMatchInHistory(prev.matchHistory, nextMatch),
+      };
+    });
+    if (user) {
+      syncPlayerToCloud(user.uid, player, teamId).catch(() =>
+        setSyncStatus('offline_synced')
+      );
+    }
+  };
+
+  const handleDeletePlayer = (teamId: string, playerId: string) => {
+    setWorkspace((prev) => {
+      const nextTeams = prev.match.teams.map((tItem) => {
+        if (tItem.id !== teamId) return tItem;
+        return {
+          ...tItem,
+          players: tItem.players.filter((p) => p.id !== playerId),
+        };
+      }) as [Team, Team];
+      const nextMatch = { ...prev.match, teams: nextTeams };
+      return {
+        ...prev,
+        match: nextMatch,
+        matchHistory: upsertMatchInHistory(prev.matchHistory, nextMatch),
+      };
+    });
+    if (user) {
+      deletePlayerFromCloud(user.uid, playerId).catch(() =>
+        setSyncStatus('offline_synced')
+      );
+    }
+  };
+
+  const handleUpdateRules = (rules: MatchRules) => {
+    setWorkspace((prev) => {
+      const nextMatch = { ...prev.match, rules };
+      return {
+        ...prev,
+        match: nextMatch,
+        matchHistory: upsertMatchInHistory(prev.matchHistory, nextMatch),
+      };
+    });
+  };
+
+  const handleCreateNewMatch = (params: {
+    title: string;
+    oversLimit: number;
+    playersPerSide: number;
+    teams: [Team, Team];
+    toss: MatchToss | null;
+    battingTeamId: string;
+    bowlingTeamId: string;
+    strikerId: string;
+    nonStrikerId: string;
+    bowlerId: string;
+  }) => {
+    const newId = `match_${Date.now()}`;
+    setWorkspace((prev) => {
+      const nextMatch: MatchState = {
+        id: newId,
+        title: params.title,
+        status: 'live',
+        rules: {
+          ...prev.match.rules,
+          oversLimit: params.oversLimit,
+          playersPerSide: params.playersPerSide,
+        },
+        teams: params.teams,
+        toss: params.toss,
+        currentInningsIndex: 0,
+        innings: [
+          createInitialInnings({
+            inningsNumber: 1,
+            battingTeamId: params.battingTeamId,
+            bowlingTeamId: params.bowlingTeamId,
+            strikerId: params.strikerId,
+            nonStrikerId: params.nonStrikerId,
+            bowlerId: params.bowlerId,
+          }),
+          null,
+        ],
+        target: null,
+        resultText: null,
+        createdAt: Date.now(),
+      };
+      return {
+        ...prev,
+        match: nextMatch,
+        undoStack: [],
+        matchHistory: upsertMatchInHistory(prev.matchHistory, nextMatch),
+      };
+    });
+    if (user) {
+      updateUserPreferences(user.uid, { activeMatchId: newId }).catch(() => {});
+    }
+    setNewMatchModalOpen(false);
+    setScorecardMatchId(null);
+    setActiveTab('live');
+  };
+
+  const handleResetDemo = () => {
+    const fresh = createDemoMatchWithUndo();
+    setWorkspace((prev) => ({
+      ...prev,
+      match: fresh.match,
+      undoStack: fresh.undoStack,
+      matchHistory: upsertMatchInHistory(prev.matchHistory, fresh.match),
+    }));
+    setScorecardMatchId(null);
+    setActiveTab('live');
+  };
+
+  const handleResumeHistoryMatch = (matchId: string) => {
+    const found = matchHistory.find((m) => m.id === matchId);
+    if (!found) return;
+    setWorkspace((prev) => ({
+      ...prev,
+      match: found,
+      undoStack: [],
+    }));
+    setScorecardMatchId(null);
+    setActiveTab('live');
+  };
+
+  const handleViewHistoryScorecard = (matchId: string) => {
+    setScorecardMatchId(matchId);
+    setActiveTab('scorecard');
+  };
+
+  const handleDeleteHistoryMatch = (matchId: string) => {
+    setWorkspace((prev) => ({
+      ...prev,
+      matchHistory: prev.matchHistory.filter((m) => m.id !== matchId),
+    }));
+    if (scorecardMatchId === matchId) setScorecardMatchId(null);
+    if (user) {
+      deleteMatchFromCloud(user.uid, matchId).catch(() =>
+        setSyncStatus('offline_synced')
+      );
+    }
+  };
+
+  const handleExportBackup = () => {
+    const blob = new Blob([JSON.stringify(workspace, null, 2)], {
+      type: 'application/json',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `msi-cricket-zone-backup-${new Date()
+      .toISOString()
+      .slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleImportBackup = async (file: File): Promise<boolean> => {
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text) as AccountWorkspaceData;
+      if (parsed?.match?.teams?.length === 2 && parsed.match.innings?.[0]) {
+        setWorkspace({
+          language: parsed.language ?? language,
+          match: parsed.match,
+          undoStack: Array.isArray(parsed.undoStack) ? parsed.undoStack : [],
+          matchHistory: Array.isArray(parsed.matchHistory)
+            ? parsed.matchHistory
+            : [parsed.match],
+        });
+        if (user) {
+          saveMatchToCloud(user.uid, parsed.match).catch(() => {});
+        }
+        return true;
+      }
+      return false;
+    } catch {
+      return false;
+    }
+  };
+
+  const activeInnings = match.innings[match.currentInningsIndex];
+  const firstInnings = match.innings[0];
+  const scorecardMatch =
+    (scorecardMatchId
+      ? matchHistory.find((m) => m.id === scorecardMatchId)
+      : null) ?? match;
+
+  const navItems: {
+    id: AppTab;
+    label: string;
+    shortLabel: string;
+    icon: typeof Radio;
+  }[] = [
+    { id: 'live', label: t.navLive, shortLabel: t.navLiveShort, icon: Radio },
+    {
+      id: 'scorecard',
+      label: t.navScorecard,
+      shortLabel: t.navScorecardShort,
+      icon: ClipboardList,
+    },
+    {
+      id: 'history',
+      label: t.navHistory,
+      shortLabel: t.navHistoryShort,
+      icon: History,
+    },
+    {
+      id: 'squads',
+      label: t.navSquads,
+      shortLabel: t.navSquadsShort,
+      icon: Users,
+    },
+    {
+      id: 'setup',
+      label: t.navSetup,
+      shortLabel: t.navSetupShort,
+      icon: Settings,
+    },
+  ];
+
+  const syncChipText =
+    syncStatus === 'saved_gmail'
+      ? t.syncSavedGmail
+      : syncStatus === 'offline_synced'
+      ? t.syncOfflineSynced
+      : syncStatus === 'syncing'
+      ? t.syncSyncing
+      : t.syncLocalOnly;
+
+  return (
+    <div className="min-h-screen bg-[#070b09] text-slate-100 pb-20 lg:pb-10 overflow-x-hidden">
+      {/* Responsive Top Header */}
+      <header className="border-b border-white/10 bg-[#0a100d]">
+        <div className="max-w-[1400px] mx-auto px-2.5 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4 lg:gap-6">
+          {/* Brand Zone with Custom Uploaded Logo */}
+          <button
+            type="button"
+            onClick={() => {
+              setScorecardMatchId(null);
+              setActiveTab('live');
+            }}
+            className="flex items-center gap-2 min-w-0 flex-1 lg:flex-initial cursor-pointer"
+          >
+            <img
+              src={BRAND_LOGO_URL}
+              alt="MSI Cricket Zone"
+              className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl object-cover border border-amber-400/40 shadow-sm shrink-0"
+            />
+            <BrandWordmark className="h-[26px] sm:h-8" />
+          </button>
+
+          {/* Desktop Navigation Tabs */}
+          <nav
+            aria-label="Primary Navigation"
+            className="hidden lg:flex items-center gap-5 xl:gap-6 shrink-0"
+          >
+            {navItems.map((item) => {
+              const active = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    if (item.id !== 'scorecard') setScorecardMatchId(null);
+                    setActiveTab(item.id);
+                  }}
+                  className={`py-2 text-sm font-semibold whitespace-nowrap shrink-0 border-b-2 transition-colors cursor-pointer ${
+                    active
+                      ? 'text-emerald-400 border-emerald-400'
+                      : 'text-slate-300 hover:text-white border-transparent'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Right Controls: 3-Lang Switcher + Google Account + New Match */}
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+            {/* Compact 3-Language Switcher */}
+            <div
+              className="inline-flex items-center p-0.5 rounded-lg bg-[#131d19] border border-white/10"
+              role="group"
+              aria-label={t.languageLabel}
+            >
+              {(
+                [
+                  { id: 'mixed', short: 'Mix' },
+                  { id: 'bn', short: 'বাং' },
+                  { id: 'en', short: 'EN' },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => handleChangeLanguage(opt.id)}
+                  className={`min-h-[32px] px-1.5 sm:px-2.5 rounded-md text-[11px] font-bold transition-colors whitespace-nowrap cursor-pointer ${
+                    language === opt.id
+                      ? 'bg-emerald-500 text-slate-950'
+                      : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  {opt.short}
+                </button>
+              ))}
+            </div>
+
+            {/* Google Sign-In / Profile Trigger */}
+            <button
+              type="button"
+              onClick={() => setAccountModalOpen(true)}
+              title={syncChipText}
+              className="min-h-[38px] px-2 sm:px-3 py-1 rounded-xl bg-[#131d19] hover:bg-[#1a2822] border border-white/15 flex items-center gap-2 transition-colors cursor-pointer shrink-0"
+            >
+              {user?.photoURL ? (
+                <img
+                  src={user.photoURL}
+                  alt={user.displayName ?? 'Profile'}
+                  referrerPolicy="no-referrer"
+                  className="w-6 h-6 rounded-full object-cover shrink-0"
+                />
+              ) : (
+                <LogIn className="w-4 h-4 text-emerald-400 shrink-0" />
+              )}
+              <span className="hidden sm:inline text-xs font-semibold text-slate-200 max-w-[110px] truncate">
+                {user ? user.displayName?.split(' ')[0] || 'Gmail' : 'Sign In'}
+              </span>
+              {user &&
+                (syncStatus === 'offline_synced' ? (
+                  <CloudOff className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                ) : (
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                ))}
+            </button>
+
+            <div className="hidden md:flex">
+              <PWAInstallButton t={t} compact />
+            </div>
+
+            {/* Primary CTA on Tablet/Desktop */}
+            <button
+              type="button"
+              onClick={() => setNewMatchModalOpen(true)}
+              className="hidden md:flex min-h-[38px] px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>{t.newMatch}</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Responsive Workspace */}
+      <main className="max-w-[1400px] mx-auto px-3 sm:px-6 pt-3.5 sm:pt-5">
+        {activeTab === 'live' && (
+          <div className="space-y-4 sm:space-y-5">
+            <BroadcastScoreboard
+              match={match}
+              language={language}
+              t={t}
+              canUndo={undoStack.length > 0}
+              onUndo={handleUndo}
+              onSwapStrike={handleSwapStrike}
+              onStartSecondInningsClick={() => setSecondInningsModalOpen(true)}
+              onViewScorecard={() => {
+                setScorecardMatchId(null);
+                setActiveTab('scorecard');
+              }}
+              onOpenNewMatch={() => setNewMatchModalOpen(true)}
+            />
+
+            {/* Strict Adaptive Layout:
+                Mobile (<768px): 1-column vertical thumb stack
+                Tablet (768px-1023px): Batters & Bowler side-by-side above full-width Console
+                Desktop (>=1024px): 12-column broadcast desk (Left 7 cols Players/Over, Right 5 cols Console) */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start">
+              <div className="lg:col-span-7 min-w-0">
+                <ActivePlayersPanel
+                  match={match}
+                  t={t}
+                  onSwapStrike={handleSwapStrike}
+                  onChangeBowler={() => setBowlerModalMode('manual')}
+                />
+              </div>
+
+              <div className="lg:col-span-5 min-w-0">
+                <ScoringConsole
+                  match={match}
+                  t={t}
+                  canUndo={undoStack.length > 0}
+                  onScore={handleScore}
+                  onOpenWicketModal={() => setWicketModalOpen(true)}
+                  onOpenBowlerModal={() =>
+                    setBowlerModalMode(
+                      activeInnings?.needsNextBowler ? 'end_of_over' : 'manual'
+                    )
+                  }
+                  onUndo={handleUndo}
+                  onSwapStrike={handleSwapStrike}
+                />
+              </div>
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'scorecard' && (
+          <div className="space-y-4">
+            {scorecardMatchId && scorecardMatchId !== match.id && (
+              <div className="rounded-xl bg-[#0e1613] border border-amber-500/30 px-4 py-2.5 flex items-center justify-between gap-3 text-xs">
+                <span className="text-amber-200 font-medium truncate">
+                  {scorecardMatch.title}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setScorecardMatchId(null)}
+                  className="text-emerald-400 font-semibold flex items-center gap-1 shrink-0 cursor-pointer"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>{t.navLive}</span>
+                </button>
+              </div>
+            )}
+            <ScorecardTab match={scorecardMatch} t={t} />
+          </div>
+        )}
+
+        {activeTab === 'history' && (
+          <MatchHistoryTab
+            activeMatchId={match.id}
+            matches={matchHistory}
+            t={t}
+            onResumeMatch={handleResumeHistoryMatch}
+            onViewScorecard={handleViewHistoryScorecard}
+            onDeleteMatch={handleDeleteHistoryMatch}
+          />
+        )}
+
+        {activeTab === 'squads' && (
+          <SquadDirectoryTab
+            match={match}
+            allMatches={matchHistory}
+            t={t}
+            onUpdateTeam={handleUpdateTeam}
+            onSavePlayer={handleSavePlayer}
+            onDeletePlayer={handleDeletePlayer}
+          />
+        )}
+
+        {activeTab === 'setup' && (
+          <MatchSetupTab
+            match={match}
+            language={language}
+            user={user}
+            authBusy={authBusy}
+            syncStatus={syncStatus}
+            t={t}
+            onChangeLanguage={handleChangeLanguage}
+            onSignIn={handleSignIn}
+            onSignOut={handleSignOut}
+            onUpdateRules={handleUpdateRules}
+            onOpenNewMatch={() => setNewMatchModalOpen(true)}
+            onResetDemo={handleResetDemo}
+            onExportBackup={handleExportBackup}
+            onImportBackup={handleImportBackup}
+          />
+        )}
+      </main>
+
+      {/* Mobile & Tablet Fixed Bottom Navigation (< 8% viewport height) */}
+      <nav
+        aria-label="Mobile Bottom Navigation"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 h-14 bg-[#0a100d]/95 backdrop-blur-md border-t border-white/10 grid grid-cols-5 items-center"
+      >
+        {navItems.map((item) => {
+          const Icon = item.icon;
+          const active = activeTab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                if (item.id !== 'scorecard') setScorecardMatchId(null);
+                setActiveTab(item.id);
+              }}
+              className={`h-full flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
+                active ? 'text-emerald-400' : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <Icon className="w-4 h-4 sm:w-5 sm:h-5" />
+              <span className="text-[10px] font-semibold tracking-tight whitespace-nowrap">
+                {item.shortLabel}
+              </span>
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* Modals */}
+      {accountModalOpen && (
+        <AccountModal
+          user={user}
+          authBusy={authBusy}
+          authError={authError}
+          syncStatus={syncStatus}
+          language={language}
+          t={t}
+          onClose={() => setAccountModalOpen(false)}
+          onSignIn={handleSignIn}
+          onSignOut={handleSignOut}
+          onManualSync={handleManualSync}
+          onChangeLanguage={handleChangeLanguage}
+          onOpenNewMatch={() => setNewMatchModalOpen(true)}
+        />
+      )}
+
+      {wicketModalOpen && (
+        <WicketModal
+          match={match}
+          t={t}
+          onClose={() => setWicketModalOpen(false)}
+          onConfirm={(payload) => {
+            setWicketModalOpen(false);
+            handleScore({
+              isWicket: true,
+              dismissalType: payload.dismissalType,
+              dismissedSide: payload.dismissedSide,
+              fielderId: payload.fielderId,
+              runsOffBat: payload.runsOffBat,
+              nextBatterId: payload.nextBatterId,
+            });
+          }}
+        />
+      )}
+
+      {bowlerModalMode && (
+        <BowlerSelectorModal
+          match={match}
+          t={t}
+          isEndOfOver={bowlerModalMode === 'end_of_over'}
+          onClose={() => setBowlerModalMode(null)}
+          onSelectBowler={handleSelectBowler}
+        />
+      )}
+
+      {secondInningsModalOpen && firstInnings && (
+        <StartInningsModal
+          title={t.startSecondInnings}
+          subtitle={`${t.targetLabel} ${match.target} ${t.runsWord} · ${match.rules.oversLimit} ${t.oversUnit}`}
+          t={t}
+          battingTeam={getTeamById(match.teams, firstInnings.bowlingTeamId)}
+          bowlingTeam={getTeamById(match.teams, firstInnings.battingTeamId)}
+          playersPerSide={match.rules.playersPerSide}
+          onClose={() => setSecondInningsModalOpen(false)}
+          onStart={handleStartSecondInnings}
+        />
+      )}
+
+      {newMatchModalOpen && (
+        <NewMatchModal
+          teams={match.teams}
+          playerPool={collectPlayerPool(match, matchHistory)}
+          currentRules={match.rules}
+          language={language}
+          t={t}
+          onClose={() => setNewMatchModalOpen(false)}
+          onCreateMatch={handleCreateNewMatch}
+        />
+      )}
+    </div>
+  );
+}

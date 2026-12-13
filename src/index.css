@@ -1,0 +1,152 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-display: 'Barlow Condensed', 'Noto Sans Bengali', 'Hind Siliguri', sans-serif;
+    --font-brand: 'Montserrat', 'Noto Sans Bengali', 'Hind Siliguri', system-ui, sans-serif;
+    --font-sans: 'Noto Sans Bengali', 'Hind Siliguri', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', 'Noto Sans Bengali', 'Hind Siliguri', ui-monospace, SFMono-Regular, monospace;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    line-height: 1.45;
+    background-color: #070b09;
+    color: #f1f5f9;
+    color-scheme: dark;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.bn-text {
+  font-family: 'Noto Sans Bengali', 'Hind Siliguri', sans-serif;
+  line-height: 1.45;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Realistic 3D coin toss animation */
+.coin-stage {
+  perspective: 1000px;
+}
+
+.coin-3d {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.coin-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border-radius: 9999px;
+}
+
+.coin-face-tails {
+  transform: rotateY(180deg);
+}
+
+@keyframes coinFlipHeads {
+  0% {
+    transform: translateY(0) rotateY(0deg) rotateX(0deg) scale(1);
+  }
+  20% {
+    transform: translateY(-48px) rotateY(420deg) rotateX(22deg) scale(1.1);
+  }
+  45% {
+    transform: translateY(-64px) rotateY(960deg) rotateX(-16deg) scale(1.14);
+  }
+  70% {
+    transform: translateY(-28px) rotateY(1440deg) rotateX(10deg) scale(1.06);
+  }
+  88% {
+    transform: translateY(4px) rotateY(1720deg) rotateX(-4deg) scale(0.98);
+  }
+  100% {
+    transform: translateY(0) rotateY(1800deg) rotateX(0deg) scale(1);
+  }
+}
+
+@keyframes coinFlipTails {
+  0% {
+    transform: translateY(0) rotateY(0deg) rotateX(0deg) scale(1);
+  }
+  20% {
+    transform: translateY(-48px) rotateY(420deg) rotateX(22deg) scale(1.1);
+  }
+  45% {
+    transform: translateY(-64px) rotateY(1020deg) rotateX(-16deg) scale(1.14);
+  }
+  70% {
+    transform: translateY(-28px) rotateY(1560deg) rotateX(10deg) scale(1.06);
+  }
+  88% {
+    transform: translateY(4px) rotateY(1900deg) rotateX(-4deg) scale(0.98);
+  }
+  100% {
+    transform: translateY(0) rotateY(1980deg) rotateX(0deg) scale(1);
+  }
+}
+
+@keyframes coinShadowPulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  42% {
+    transform: scale(0.55);
+    opacity: 0.22;
+  }
+  88% {
+    transform: scale(1.08);
+    opacity: 0.6;
+  }
+}
+
+.animate-coin-heads {
+  animation: coinFlipHeads 1.8s cubic-bezier(0.2, 0.85, 0.3, 1) forwards;
+}
+
+.animate-coin-tails {
+  animation: coinFlipTails 1.8s cubic-bezier(0.2, 0.85, 0.3, 1) forwards;
+}
+
+.animate-coin-shadow {
+  animation: coinShadowPulse 1.8s cubic-bezier(0.2, 0.85, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Subtle custom scrollbar for tables on desktop */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #0b120f;
+}
+::-webkit-scrollbar-thumb {
+  background: #1f2e28;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #2f453c;
+}

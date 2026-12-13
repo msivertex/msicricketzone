@@ -1,0 +1,6 @@
+{
+  "name": "মাঠলাইভ · Cricket Scorer",
+  "description": "Broadcast-grade live cricket scoring and squad management app for daily 10, 15, and 20-over matches.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
