@@ -18,6 +18,7 @@ import {
   calculateStrikeRate,
   extractTournamentName,
   filterAppearancesByPeriod,
+  formatDismissalDisplay,
   formatOvers,
   formatTossSummary,
   getActivePlayingPlayers,
@@ -50,8 +51,7 @@ const FONT_MONO = '"JetBrains Mono", "Noto Sans Bengali", "Hind Siliguri", monos
 
 function detectLanguage(t: Translations): AppLanguage {
   if (t.oversUnit === 'ওভার') return 'bn';
-  if (t.navLive === 'Live Score') return 'en';
-  return 'mixed';
+  return 'en';
 }
 
 function formatDateLabel(timestamp: number, lang: AppLanguage): string {
@@ -1250,7 +1250,7 @@ function drawInningsSection(
       color: isAtCrease ? '#6ee7b7' : '#ffffff',
       maxWidth: 360,
     });
-    drawText(ctx, stat.dismissalText, MARGIN + 44, builder.y + 28, {
+    drawText(ctx, formatDismissalDisplay(stat.dismissalText), MARGIN + 44, builder.y + 28, {
       font: `500 11px ${FONT_UI}`,
       color: stat.isOut ? '#94a3b8' : '#34d399',
       maxWidth: 375,

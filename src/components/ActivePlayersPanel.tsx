@@ -223,7 +223,7 @@ export function ActivePlayersPanel({
 
       {/* Current Bowler & This Over Tracker */}
       <div className="rounded-xl sm:rounded-2xl bg-[#0e1613] border border-white/10 overflow-hidden min-w-0 flex flex-col justify-between">
-        <div className="px-2.5 sm:px-4 pt-[0.15rem] pb-[0.05rem] sm:py-2.5 bg-[#121c18] border-b border-white/10 flex items-center justify-between gap-2">
+        <div className="px-2.5 sm:px-4 py-[0.25rem] sm:py-2.5 bg-[#121c18] border-b border-white/10 flex items-center justify-between gap-2">
           <h2 className="text-[0.5875rem] sm:text-sm font-semibold text-slate-200 truncate">
             {t.bowlerTitle}
           </h2>
@@ -231,7 +231,7 @@ export function ActivePlayersPanel({
             type="button"
             onClick={onChangeBowler}
             disabled={match.status !== 'live'}
-            className="min-h-[1.65rem] sm:min-h-[36px] px-2 sm:px-2.5 py-[0.025rem] sm:py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[0.556rem] sm:text-xs font-medium text-amber-300 flex items-center gap-1 transition-colors disabled:opacity-40 whitespace-nowrap shrink-0 cursor-pointer"
+            className="min-h-[1.6rem] sm:min-h-[36px] px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[0.556rem] sm:text-xs font-medium text-amber-300 flex items-center gap-1 transition-colors disabled:opacity-40 whitespace-nowrap shrink-0 cursor-pointer"
           >
             <RefreshCw className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5" />
             <span>{t.changeBowler}</span>

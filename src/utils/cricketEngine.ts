@@ -144,6 +144,10 @@ export function createInitialInnings(params: {
   };
 }
 
+export function formatDismissalDisplay(text: string): string {
+  return text.trim().toLowerCase() === 'not out' ? 'Not Out' : text;
+}
+
 function createEmptyBatterStat(playerId: string): BatterInningsStat {
   return {
     playerId,
@@ -152,7 +156,7 @@ function createEmptyBatterStat(playerId: string): BatterInningsStat {
     fours: 0,
     sixes: 0,
     isOut: false,
-    dismissalText: 'not out',
+    dismissalText: 'Not Out',
   };
 }
 

@@ -9,6 +9,7 @@ import {
   calculateRunRate,
   calculateStrikeRate,
   formatDeliveryChipLabel,
+  formatDismissalDisplay,
   formatOvers,
   getActivePlayingPlayers,
   getBenchPlayers,
@@ -238,7 +239,7 @@ export function ScorecardTab({ match, t }: ScorecardTabProps) {
                               stat.isOut ? 'text-slate-400' : 'text-emerald-400/90'
                             }`}
                           >
-                            {stat.dismissalText}
+                            {formatDismissalDisplay(stat.dismissalText)}
                           </div>
                         </div>
                       </div>

@@ -13,7 +13,7 @@ import {
   where,
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../firebase';
-import { AppLanguage } from '../i18n/translations';
+import { AppLanguage, normalizeLanguage } from '../i18n/translations';
 import { MatchSnapshot, MatchState, Player, Team } from '../types/cricket';
 import { sortPlayersByPoolOrder } from '../utils/cricketEngine';
 
@@ -58,7 +58,7 @@ export function loadLocalAccountWorkspace(uid: string | null): AccountWorkspaceD
     const parsed = JSON.parse(raw) as AccountWorkspaceData;
     if (parsed?.match?.teams?.length === 2 && parsed.match.innings?.[0]) {
       return {
-        language: parsed.language ?? 'mixed',
+        language: normalizeLanguage(parsed.language),
         match: parsed.match,
         undoStack: Array.isArray(parsed.undoStack) ? parsed.undoStack : [],
         matchHistory: Array.isArray(parsed.matchHistory) ? parsed.matchHistory : [],
@@ -175,7 +175,7 @@ export async function ensureUserProfile(
       return language;
     }
     const existing = snap.data();
-    return (existing?.language as AppLanguage) ?? language;
+    return normalizeLanguage(existing?.language ?? language);
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
   }

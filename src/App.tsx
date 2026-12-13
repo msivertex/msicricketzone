@@ -6,10 +6,12 @@ import {
 } from 'firebase/auth';
 import {
   ArrowLeft,
+  Check,
   CheckCircle2,
   ClipboardList,
   CloudOff,
   Flag,
+  Globe,
   History,
   LogIn,
   Plus,
@@ -34,6 +36,7 @@ import { ScoringConsole } from './components/ScoringConsole';
 import { ShareLiveModal } from './components/ShareLiveModal';
 import { SquadDirectoryTab } from './components/SquadDirectoryTab';
 import { StartInningsModal } from './components/StartInningsModal';
+import { WelcomeScreen } from './components/WelcomeScreen';
 import { WicketModal } from './components/WicketModal';
 import { BRAND_LOGO_URL } from './constants/brand';
 import {
@@ -49,7 +52,11 @@ import {
   extractAuthError,
   signInWithGoogleSmart,
 } from './utils/authHelpers';
-import { AppLanguage, getTranslations } from './i18n/translations';
+import {
+  AppLanguage,
+  getTranslations,
+  normalizeLanguage,
+} from './i18n/translations';
 import {
   AccountWorkspaceData,
   deleteMatchFromCloud,
@@ -113,7 +120,7 @@ function buildInitialGuestWorkspace(): AccountWorkspaceData {
   if (local) return local;
   const demo = createDemoMatchWithUndo();
   return {
-    language: 'mixed',
+    language: 'en',
     match: demo.match,
     undoStack: demo.undoStack,
     matchHistory: [demo.match],
@@ -140,6 +147,7 @@ export default function App() {
 function ScorerApp() {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
+  const [guestAccepted, setGuestAccepted] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState<AuthErrorState | null>(null);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('local_only');
@@ -160,6 +168,7 @@ function ScorerApp() {
   const [endInningsModalOpen, setEndInningsModalOpen] = useState(false);
   const [endMatchModalOpen, setEndMatchModalOpen] = useState(false);
   const [accountModalOpen, setAccountModalOpen] = useState(false);
+  const [langMenuOpen, setLangMenuOpen] = useState(false);
   const [sharingLive, setSharingLive] = useState(false);
   const [shareModalData, setShareModalData] = useState<{
     url: string;
@@ -171,8 +180,30 @@ function ScorerApp() {
   const liveShareTimerRef = useRef<number | null>(null);
   const skipNextCloudSaveRef = useRef(false);
   const prevUidRef = useRef<string | null>(null);
+  const langMenuRef = useRef<HTMLDivElement | null>(null);
   const workspaceRef = useRef<AccountWorkspaceData>(workspace);
   workspaceRef.current = workspace;
+
+  useEffect(() => {
+    if (!langMenuOpen) return;
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        langMenuRef.current &&
+        !langMenuRef.current.contains(event.target as Node)
+      ) {
+        setLangMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setLangMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [langMenuOpen]);
 
   const { match, undoStack, matchHistory, language } = workspace;
   const t = getTranslations(language);
@@ -409,7 +440,7 @@ function ScorerApp() {
 
         skipNextCloudSaveRef.current = true;
         setWorkspace({
-          language: cloudLang || seedSource.language,
+          language: normalizeLanguage(cloudLang || seedSource.language),
           match: resolvedMatch,
           undoStack: localAcct?.undoStack ?? [],
           matchHistory: mergedHistory,
@@ -456,6 +487,7 @@ function ScorerApp() {
       await signOut(auth);
       setAuthError(null);
       setAccountModalOpen(false);
+      setGuestAccepted(false);
     } catch {
       // ignore
     }
@@ -866,7 +898,7 @@ function ScorerApp() {
       const parsed = JSON.parse(text) as AccountWorkspaceData;
       if (parsed?.match?.teams?.length === 2 && parsed.match.innings?.[0]) {
         setWorkspace({
-          language: parsed.language ?? language,
+          language: normalizeLanguage(parsed.language ?? language),
           match: parsed.match,
           undoStack: Array.isArray(parsed.undoStack) ? parsed.undoStack : [],
           matchHistory: Array.isArray(parsed.matchHistory)
@@ -933,6 +965,40 @@ function ScorerApp() {
       ? t.syncSyncing
       : t.syncLocalOnly;
 
+  if (!authReady) {
+    return (
+      <div className="min-h-screen bg-[#070b09] flex items-center justify-center px-4">
+        <div className="flex flex-col items-center gap-3">
+          <img
+            src={BRAND_LOGO_URL}
+            alt="MSI Cricket Zone"
+            className="w-14 h-14 rounded-2xl object-cover border border-amber-400/35"
+          />
+          <BrandWordmark className="h-7 object-center" />
+        </div>
+      </div>
+    );
+  }
+
+  if (!user && !guestAccepted) {
+    return (
+      <WelcomeScreen
+        language={language}
+        t={t}
+        authBusy={authBusy}
+        authError={authError}
+        onChangeLanguage={handleChangeLanguage}
+        onSignIn={handleSignIn}
+        onSignInRedirect={handleSignInRedirect}
+        onDismissAuthError={handleDismissAuthError}
+        onContinueAsGuest={() => {
+          setAuthError(null);
+          setGuestAccepted(true);
+        }}
+      />
+    );
+  }
+
   return (
     <div className="min-h-screen bg-[#070b09] text-slate-100 pb-20 lg:pb-10 overflow-x-hidden">
       {/* Responsive Top Header */}
@@ -984,32 +1050,62 @@ function ScorerApp() {
 
           {/* Right Controls: 3-Lang Switcher + Google Account + New Match */}
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-            {/* Compact 3-Language Switcher */}
-            <div
-              className="inline-flex items-center p-0.5 rounded-lg bg-[#131d19] border border-white/10"
-              role="group"
-              aria-label={t.languageLabel}
-            >
-              {(
-                [
-                  { id: 'mixed', short: 'Mix' },
-                  { id: 'bn', short: 'বাং' },
-                  { id: 'en', short: 'EN' },
-                ] as const
-              ).map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => handleChangeLanguage(opt.id)}
-                  className={`min-h-[32px] px-1.5 sm:px-2.5 rounded-md text-[11px] font-bold transition-colors whitespace-nowrap cursor-pointer ${
-                    language === opt.id
-                      ? 'bg-emerald-500 text-slate-950'
-                      : 'text-slate-300 hover:text-white'
-                  }`}
+            {/* Round Globe Language Switcher (বাংলা / English) */}
+            <div ref={langMenuRef} className="relative shrink-0">
+              <button
+                type="button"
+                onClick={() => setLangMenuOpen((prev) => !prev)}
+                aria-label={t.languageLabel}
+                aria-haspopup="menu"
+                aria-expanded={langMenuOpen}
+                title={language === 'bn' ? 'বাংলা' : 'English'}
+                className={`w-9 h-9 rounded-full border flex items-center justify-center transition-colors cursor-pointer ${
+                  langMenuOpen
+                    ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-300'
+                    : 'bg-[#131d19] hover:bg-[#1a2822] border-white/15 text-slate-200 hover:text-white'
+                }`}
+              >
+                <Globe className="w-4 h-4" />
+              </button>
+
+              {langMenuOpen && (
+                <div
+                  role="menu"
+                  aria-label={t.languageLabel}
+                  className="absolute right-0 mt-2 w-36 rounded-xl bg-[#0f1814] border border-white/15 shadow-2xl shadow-black/70 p-1.5 z-50"
                 >
-                  {opt.short}
-                </button>
-              ))}
+                  {(
+                    [
+                      { id: 'bn', label: 'বাংলা' },
+                      { id: 'en', label: 'English' },
+                    ] as const
+                  ).map((opt) => {
+                    const selected = language === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={selected}
+                        onClick={() => {
+                          handleChangeLanguage(opt.id);
+                          setLangMenuOpen(false);
+                        }}
+                        className={`w-full min-h-[38px] px-3 py-1.5 rounded-lg text-sm flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                          selected
+                            ? 'bg-emerald-500/15 text-emerald-300 font-semibold'
+                            : 'text-slate-200 hover:bg-white/5 font-normal'
+                        }`}
+                      >
+                        <span>{opt.label}</span>
+                        {selected && (
+                          <Check className="w-4 h-4 text-emerald-400 shrink-0" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
             {/* Google Sign-In / Profile Trigger */}

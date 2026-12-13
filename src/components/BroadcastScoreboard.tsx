@@ -85,7 +85,11 @@ export function BroadcastScoreboard({
       className="rounded-xl sm:rounded-2xl bg-[#0e1613] border border-white/10 p-2 sm:p-5 shadow-xl shadow-black/40 overflow-hidden"
     >
       {/* Top Meta Row: Status + Innings + Match Title */}
-      <div className="flex items-center justify-between gap-2 pb-[0.275rem] sm:pb-3 border-b border-white/10">
+      <div
+        className={`flex items-center justify-between gap-2 sm:pb-3 border-b border-white/10 ${
+          inn.inningsNumber === 2 ? 'pb-[0.175rem]' : 'pb-[0.275rem]'
+        }`}
+      >
         <div className="flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-sm text-slate-300 min-w-0">
           <span
             className={`px-1.5 sm:px-2 py-0.5 rounded border text-[10px] sm:text-[11px] font-bold tracking-wide whitespace-nowrap shrink-0 leading-tight ${statusStyle}`}
@@ -131,7 +135,11 @@ export function BroadcastScoreboard({
       </div>
 
       {/* Main Broadcast Score Row */}
-      <div className="pt-[0.275rem] sm:pt-4 grid grid-cols-1 lg:grid-cols-12 gap-1.5 sm:gap-4 items-center">
+      <div
+        className={`sm:pt-4 grid grid-cols-1 lg:grid-cols-12 gap-1.5 sm:gap-4 items-center ${
+          inn.inningsNumber === 2 ? 'pt-[0.175rem]' : 'pt-[0.275rem]'
+        }`}
+      >
         {/* Team + Big Score (compact single horizontal row on mobile) */}
         <div className="lg:col-span-7 flex items-center justify-between gap-2 sm:gap-4 min-w-0">
           <div className="min-w-0">
@@ -232,7 +240,7 @@ export function BroadcastScoreboard({
       {match.status === 'live' &&
         inn.inningsNumber === 2 &&
         runsNeeded !== null && (
-          <div className="mt-1.5 sm:mt-3 pt-1.5 sm:pt-2.5 border-t border-white/10 flex items-center justify-between gap-2 text-[11px] sm:text-sm">
+          <div className="mt-[0.275rem] sm:mt-3 pt-[0.275rem] sm:pt-2.5 border-t border-white/10 flex items-center justify-between gap-2 text-[11px] sm:text-sm">
             <span className="text-amber-300 font-medium truncate">
               {t.needRunsPrefix}{' '}
               <strong className="font-mono-num text-white">{runsNeeded}</strong>{' '}
