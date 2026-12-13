@@ -1058,7 +1058,11 @@ function ScorerApp() {
       </header>
 
       {/* Main Responsive Workspace */}
-      <main className="max-w-[1400px] mx-auto px-2 sm:px-6 pt-1.5 sm:pt-5">
+      <main
+        className={`max-w-[1400px] mx-auto px-2 sm:px-6 ${
+          activeTab === 'live' ? 'pt-[0.175rem] sm:pt-5' : 'pt-1.5 sm:pt-5'
+        }`}
+      >
         {authError && !accountModalOpen && activeTab !== 'setup' && (
           <div className="mb-3">
             <AuthErrorNotice

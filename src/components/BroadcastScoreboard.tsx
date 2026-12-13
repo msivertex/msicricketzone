@@ -85,7 +85,7 @@ export function BroadcastScoreboard({
       className="rounded-xl sm:rounded-2xl bg-[#0e1613] border border-white/10 p-2 sm:p-5 shadow-xl shadow-black/40 overflow-hidden"
     >
       {/* Top Meta Row: Status + Innings + Match Title */}
-      <div className="flex items-center justify-between gap-2 pb-1.5 sm:pb-3 border-b border-white/10">
+      <div className="flex items-center justify-between gap-2 pb-[0.275rem] sm:pb-3 border-b border-white/10">
         <div className="flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-sm text-slate-300 min-w-0">
           <span
             className={`px-1.5 sm:px-2 py-0.5 rounded border text-[10px] sm:text-[11px] font-bold tracking-wide whitespace-nowrap shrink-0 leading-tight ${statusStyle}`}
@@ -131,7 +131,7 @@ export function BroadcastScoreboard({
       </div>
 
       {/* Main Broadcast Score Row */}
-      <div className="pt-1.5 sm:pt-4 grid grid-cols-1 lg:grid-cols-12 gap-1.5 sm:gap-4 items-center">
+      <div className="pt-[0.275rem] sm:pt-4 grid grid-cols-1 lg:grid-cols-12 gap-1.5 sm:gap-4 items-center">
         {/* Team + Big Score (compact single horizontal row on mobile) */}
         <div className="lg:col-span-7 flex items-center justify-between gap-2 sm:gap-4 min-w-0">
           <div className="min-w-0">
@@ -184,7 +184,7 @@ export function BroadcastScoreboard({
               : 'grid-cols-2'
           }`}
         >
-          <div className="rounded-lg sm:rounded-xl bg-[#131e1a] border border-white/5 px-2 sm:px-3 py-1 sm:py-2 min-w-0 flex sm:block items-baseline justify-between gap-1">
+          <div className="rounded-lg sm:rounded-xl bg-[#131e1a] border border-white/5 px-2 sm:px-3 py-[0.15rem] sm:py-2 min-w-0 flex sm:block items-baseline justify-between gap-1">
             <div className="text-[10px] sm:text-[11px] text-slate-400 truncate">
               {t.crrLabel}
             </div>
@@ -195,7 +195,7 @@ export function BroadcastScoreboard({
 
           {inn.inningsNumber === 2 && match.target !== null ? (
             <>
-              <div className="rounded-lg sm:rounded-xl bg-[#131e1a] border border-amber-500/20 px-2 sm:px-3 py-1 sm:py-2 min-w-0 flex sm:block items-baseline justify-between gap-1">
+              <div className="rounded-lg sm:rounded-xl bg-[#131e1a] border border-amber-500/20 px-2 sm:px-3 py-[0.15rem] sm:py-2 min-w-0 flex sm:block items-baseline justify-between gap-1">
                 <div className="text-[10px] sm:text-[11px] text-amber-300/80 truncate">
                   {t.targetLabel}
                 </div>
@@ -203,7 +203,7 @@ export function BroadcastScoreboard({
                   {match.target}
                 </div>
               </div>
-              <div className="rounded-lg sm:rounded-xl bg-[#131e1a] border border-white/5 px-2 sm:px-3 py-1 sm:py-2 min-w-0 flex sm:block items-baseline justify-between gap-1">
+              <div className="rounded-lg sm:rounded-xl bg-[#131e1a] border border-white/5 px-2 sm:px-3 py-[0.15rem] sm:py-2 min-w-0 flex sm:block items-baseline justify-between gap-1">
                 <div className="text-[10px] sm:text-[11px] text-slate-400 truncate">
                   {t.rrrLabel}
                 </div>
@@ -213,7 +213,7 @@ export function BroadcastScoreboard({
               </div>
             </>
           ) : (
-            <div className="rounded-lg sm:rounded-xl bg-[#131e1a] border border-white/5 px-2 sm:px-3 py-1 sm:py-2 min-w-0 flex sm:block items-baseline justify-between gap-1">
+            <div className="rounded-lg sm:rounded-xl bg-[#131e1a] border border-white/5 px-2 sm:px-3 py-[0.15rem] sm:py-2 min-w-0 flex sm:block items-baseline justify-between gap-1">
               <div className="text-[10px] sm:text-[11px] text-slate-400 truncate">
                 {t.extrasLabel}
               </div>

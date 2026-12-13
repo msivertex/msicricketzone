@@ -223,7 +223,7 @@ export function ActivePlayersPanel({
 
       {/* Current Bowler & This Over Tracker */}
       <div className="rounded-xl sm:rounded-2xl bg-[#0e1613] border border-white/10 overflow-hidden min-w-0 flex flex-col justify-between">
-        <div className="px-2.5 sm:px-4 py-[0.15rem] sm:py-2.5 bg-[#121c18] border-b border-white/10 flex items-center justify-between gap-2">
+        <div className="px-2.5 sm:px-4 pt-[0.15rem] pb-[0.05rem] sm:py-2.5 bg-[#121c18] border-b border-white/10 flex items-center justify-between gap-2">
           <h2 className="text-[0.5875rem] sm:text-sm font-semibold text-slate-200 truncate">
             {t.bowlerTitle}
           </h2>
@@ -238,7 +238,7 @@ export function ActivePlayersPanel({
           </button>
         </div>
 
-        <div className="px-2.5 py-[0.275rem] sm:p-4 space-y-[0.175rem] sm:space-y-4">
+        <div className="px-2.5 pt-[0.175rem] pb-[0.275rem] sm:p-4 space-y-[0.175rem] sm:space-y-4">
           <div className="flex items-center justify-between gap-2 sm:gap-3">
             <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
               <div className="sm:hidden shrink-0">
@@ -323,11 +323,11 @@ export function ActivePlayersPanel({
 
           {/* Ball-by-Ball Current Over Tracker */}
           <div className="pt-[0.175rem] sm:pt-3 border-t border-white/10">
-            <div className="flex items-center justify-between text-[0.55rem] sm:text-xs text-slate-400 mb-[0.05rem] sm:mb-2 gap-2 leading-none sm:leading-tight">
-              <span className="truncate">
+            <div className="flex items-center justify-between text-[0.55rem] sm:text-xs mb-[0.05rem] sm:mb-2 gap-2 leading-[1.6]">
+              <span className="font-normal text-slate-100 leading-[1.6] py-[0.06rem] whitespace-nowrap">
                 {t.thisOver} ({currentOverNumber} {t.overNumberSuffix})
               </span>
-              <span className="font-mono-num text-slate-300 shrink-0">
+              <span className="font-mono-num font-normal text-slate-300 leading-[1.6] py-[0.06rem] shrink-0">
                 {currentOverRuns} {t.runsWord}
               </span>
             </div>
