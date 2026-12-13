@@ -3,27 +3,22 @@ import {
   CheckCircle2,
   Cloud,
   CloudOff,
-  Globe,
   LogIn,
   LogOut,
-  Plus,
   RefreshCw,
-  Users,
   X,
 } from 'lucide-react';
 import { BRAND_LOGO_URL } from '../constants/brand';
-import { AppLanguage, Translations } from '../i18n/translations';
+import { Translations } from '../i18n/translations';
 import { SyncStatus } from '../services/cloudSyncService';
 import { AuthErrorState } from '../utils/authHelpers';
 import { AuthErrorNotice } from './AuthErrorNotice';
-import { PWAInstallButton } from './PWAInstallButton';
 
 interface AccountModalProps {
   user: User | null;
   authBusy: boolean;
   authError: AuthErrorState | null;
   syncStatus: SyncStatus;
-  language: AppLanguage;
   t: Translations;
   onClose: () => void;
   onSignIn: () => void;
@@ -31,8 +26,6 @@ interface AccountModalProps {
   onDismissAuthError: () => void;
   onSignOut: () => void;
   onManualSync: () => void;
-  onChangeLanguage: (lang: AppLanguage) => void;
-  onOpenNewMatch: () => void;
 }
 
 export function AccountModal({
@@ -40,7 +33,6 @@ export function AccountModal({
   authBusy,
   authError,
   syncStatus,
-  language,
   t,
   onClose,
   onSignIn,
@@ -48,8 +40,6 @@ export function AccountModal({
   onDismissAuthError,
   onSignOut,
   onManualSync,
-  onChangeLanguage,
-  onOpenNewMatch,
 }: AccountModalProps) {
   const syncLabel =
     syncStatus === 'saved_gmail'
@@ -89,7 +79,7 @@ export function AccountModal({
           </button>
         </div>
 
-        <div className="p-5 space-y-5">
+        <div className="p-5">
           {/* User Identity Card */}
           <div className="rounded-xl bg-[#131e1a] border border-white/10 p-4 space-y-3">
             <div className="flex items-center gap-3">
@@ -145,42 +135,31 @@ export function AccountModal({
               />
             )}
 
-            <div className="space-y-2 pt-1">
+            <div className="pt-1">
               {user ? (
-                <>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={onManualSync}
-                      disabled={syncStatus === 'syncing'}
-                      className="flex-1 min-h-[42px] px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-xs font-semibold text-emerald-300 flex items-center justify-center gap-1.5 cursor-pointer"
-                    >
-                      <RefreshCw
-                        className={`w-3.5 h-3.5 ${
-                          syncStatus === 'syncing' ? 'animate-spin' : ''
-                        }`}
-                      />
-                      <span>{t.syncNow}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={onSignOut}
-                      className="flex-1 min-h-[42px] px-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-semibold text-slate-200 flex items-center justify-center gap-1.5 cursor-pointer"
-                    >
-                      <LogOut className="w-3.5 h-3.5 text-amber-400" />
-                      <span>{t.signOut}</span>
-                    </button>
-                  </div>
+                <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    disabled={authBusy}
-                    onClick={onSignIn}
-                    className="w-full min-h-[40px] px-3 rounded-xl bg-white/5 hover:bg-white/10 disabled:opacity-50 border border-white/10 text-xs font-semibold text-slate-200 flex items-center justify-center gap-1.5 cursor-pointer"
+                    onClick={onManualSync}
+                    disabled={syncStatus === 'syncing'}
+                    className="flex-1 min-h-[42px] px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-xs font-semibold text-emerald-300 flex items-center justify-center gap-1.5 cursor-pointer"
                   >
-                    <Users className="w-3.5 h-3.5 text-emerald-400" />
-                    <span>{authBusy ? t.signingIn : t.switchAccount}</span>
+                    <RefreshCw
+                      className={`w-3.5 h-3.5 ${
+                        syncStatus === 'syncing' ? 'animate-spin' : ''
+                      }`}
+                    />
+                    <span>{t.syncNow}</span>
                   </button>
-                </>
+                  <button
+                    type="button"
+                    onClick={onSignOut}
+                    className="flex-1 min-h-[42px] px-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-semibold text-slate-200 flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <LogOut className="w-3.5 h-3.5 text-amber-400" />
+                    <span>{t.signOut}</span>
+                  </button>
+                </div>
               ) : (
                 <button
                   type="button"
@@ -193,58 +172,6 @@ export function AccountModal({
                 </button>
               )}
             </div>
-          </div>
-
-          {/* Language Switcher */}
-          <div className="space-y-2">
-            <div className="flex items-center gap-2 text-xs font-semibold text-slate-300">
-              <Globe className="w-4 h-4 text-emerald-400" />
-              <span>{t.languageLabel}</span>
-            </div>
-            <div className="grid grid-cols-3 gap-2">
-              {(
-                [
-                  { id: 'mixed', label: t.langMixed },
-                  { id: 'bn', label: t.langBn },
-                  { id: 'en', label: t.langEn },
-                ] as const
-              ).map((item) => {
-                const active = language === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => onChangeLanguage(item.id)}
-                    className={`min-h-[42px] rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
-                      active
-                        ? 'bg-emerald-500 text-slate-950 border-emerald-300 font-bold'
-                        : 'bg-[#15201c] hover:bg-[#1c2b25] text-slate-200 border-white/10'
-                    }`}
-                  >
-                    {item.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Quick New Match */}
-          <button
-            type="button"
-            onClick={() => {
-              onClose();
-              onOpenNewMatch();
-            }}
-            className="w-full min-h-[44px] rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-semibold text-white flex items-center justify-center gap-2 cursor-pointer"
-          >
-            <Plus className="w-4 h-4 text-emerald-400" />
-            <span>{t.newMatch}</span>
-          </button>
-
-          <PWAInstallButton t={t} />
-
-          <div className="text-center text-[11px] text-slate-500">
-            {t.createdByLabel} <span className="text-slate-300">{t.creatorName}</span>
           </div>
         </div>
       </div>

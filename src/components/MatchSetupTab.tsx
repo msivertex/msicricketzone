@@ -5,7 +5,6 @@ import {
   Cloud,
   CloudOff,
   Download,
-  Globe,
   LogIn,
   LogOut,
   Play,
@@ -38,7 +37,6 @@ interface MatchSetupTabProps {
   authError: AuthErrorState | null;
   syncStatus: SyncStatus;
   t: Translations;
-  onChangeLanguage: (lang: AppLanguage) => void;
   onSignIn: () => void;
   onSignInRedirect: () => void;
   onDismissAuthError: () => void;
@@ -59,7 +57,6 @@ export function MatchSetupTab({
   authError,
   syncStatus,
   t,
-  onChangeLanguage,
   onSignIn,
   onSignInRedirect,
   onDismissAuthError,
@@ -226,39 +223,6 @@ export function MatchSetupTab({
             onDismiss={onDismissAuthError}
           />
         )}
-      </div>
-
-      {/* 3-Language Switcher Card */}
-      <div className="rounded-2xl bg-[#0e1613] border border-white/10 p-4 sm:p-5 space-y-3">
-        <div className="flex items-center gap-2">
-          <Globe className="w-4 h-4 text-emerald-400" />
-          <span className="text-sm font-bold text-white">{t.languageLabel}</span>
-        </div>
-        <div className="grid grid-cols-3 gap-2">
-          {(
-            [
-              { id: 'mixed', label: t.langMixed },
-              { id: 'bn', label: t.langBn },
-              { id: 'en', label: t.langEn },
-            ] as const
-          ).map((item) => {
-            const active = language === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => onChangeLanguage(item.id)}
-                className={`min-h-[44px] rounded-xl border text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
-                  active
-                    ? 'bg-emerald-500 text-slate-950 border-emerald-300 font-bold'
-                    : 'bg-[#15201c] hover:bg-[#1c2b25] text-slate-200 border-white/10'
-                }`}
-              >
-                {item.label}
-              </button>
-            );
-          })}
-        </div>
       </div>
 
       {/* Overs & Squad Size */}
@@ -489,6 +453,35 @@ export function MatchSetupTab({
             <div
               className={`w-5 h-5 rounded-full bg-white transition-transform ${
                 rules.autoRotateStrike ? 'translate-x-5' : 'translate-x-0'
+              }`}
+            />
+          </button>
+        </div>
+
+        <div className="p-4 sm:p-5 flex items-center justify-between gap-4">
+          <div>
+            <div className="text-sm font-semibold text-white">
+              {t.freeHitTitle}
+            </div>
+            <div className="text-xs text-slate-400">{t.freeHitDesc}</div>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={Boolean(rules.freeHitOnNoBall)}
+            onClick={() =>
+              onUpdateRules({
+                ...rules,
+                freeHitOnNoBall: !rules.freeHitOnNoBall,
+              })
+            }
+            className={`w-12 h-7 rounded-full p-1 transition-colors shrink-0 cursor-pointer ${
+              rules.freeHitOnNoBall ? 'bg-emerald-500' : 'bg-slate-700'
+            }`}
+          >
+            <div
+              className={`w-5 h-5 rounded-full bg-white transition-transform ${
+                rules.freeHitOnNoBall ? 'translate-x-5' : 'translate-x-0'
               }`}
             />
           </button>

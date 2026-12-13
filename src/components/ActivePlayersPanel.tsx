@@ -1,4 +1,4 @@
-import { ArrowLeftRight, RefreshCw } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { Translations } from '../i18n/translations';
 import { DeliveryEvent, MatchState } from '../types/cricket';
 import {
@@ -15,7 +15,6 @@ import { PlayerAvatar } from './PlayerAvatar';
 interface ActivePlayersPanelProps {
   match: MatchState;
   t: Translations;
-  onSwapStrike: () => void;
   onChangeBowler: () => void;
 }
 
@@ -44,7 +43,6 @@ function getDeliveryChipStyle(d: DeliveryEvent): string {
 export function ActivePlayersPanel({
   match,
   t,
-  onSwapStrike,
   onChangeBowler,
 }: ActivePlayersPanelProps) {
   const inn = match.innings[match.currentInningsIndex];
@@ -69,52 +67,57 @@ export function ActivePlayersPanel({
     (d) => d.isLegal
   ).length;
   const remainingSlots = Math.max(0, 6 - legalBallsInThisOver);
-  const currentOverNumber = Math.floor(inn.legalBalls / 6) + 1;
+  const maxOvers = Math.max(1, match.rules.oversLimit);
+  const rawOver =
+    inn.isCompleted && inn.legalBalls > 0
+      ? Math.ceil(inn.legalBalls / 6)
+      : Math.floor(inn.legalBalls / 6) + 1;
+  const currentOverNumber = Math.min(maxOvers, Math.max(1, rawOver));
   const currentOverRuns = inn.currentOverDeliveries.reduce(
     (s, d) => s + d.totalRuns,
     0
   );
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-1 gap-4">
+    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-1 gap-2 sm:gap-4">
       {/* Batters Card */}
-      <div className="rounded-2xl bg-[#0e1613] border border-white/10 overflow-hidden min-w-0">
-        <div className="px-3.5 sm:px-4 py-2.5 bg-[#121c18] border-b border-white/10 flex items-center justify-between gap-2">
-          <h2 className="text-xs sm:text-sm font-semibold text-slate-200 truncate">
+      <div className="rounded-xl sm:rounded-2xl bg-[#0e1613] border border-white/10 overflow-hidden min-w-0">
+        <div className="px-2.5 sm:px-4 py-1 sm:py-2.5 bg-[#121c18] border-b border-white/10 flex items-center justify-between gap-2">
+          <h2 className="text-[11px] sm:text-sm font-semibold text-slate-200 truncate">
             {t.battersTitle}
           </h2>
-          <button
-            type="button"
-            onClick={onSwapStrike}
-            disabled={match.status !== 'live' || !inn.strikerId || !inn.nonStrikerId}
-            className="min-h-[36px] px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-medium text-emerald-300 flex items-center gap-1.5 transition-colors disabled:opacity-40 whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <ArrowLeftRight className="w-3.5 h-3.5" />
-            <span>{t.swapStrike}</span>
-          </button>
         </div>
 
         <div className="divide-y divide-white/10">
           {/* Striker */}
           <div
-            className={`p-3 sm:p-4 transition-colors ${
+            className={`px-2.5 py-1.5 sm:p-4 transition-colors ${
               striker ? 'bg-emerald-500/[0.06]' : ''
             }`}
           >
             <div className="flex items-center justify-between gap-2 sm:gap-3">
-              <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
-                <PlayerAvatar
-                  player={striker}
-                  accent={battingTeam.accent}
-                  size="md"
-                />
+              <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+                <div className="sm:hidden shrink-0">
+                  <PlayerAvatar
+                    player={striker}
+                    accent={battingTeam.accent}
+                    size="sm"
+                  />
+                </div>
+                <div className="hidden sm:block shrink-0">
+                  <PlayerAvatar
+                    player={striker}
+                    accent={battingTeam.accent}
+                    size="md"
+                  />
+                </div>
                 <div className="min-w-0 flex-1">
-                  <div className="font-semibold text-white text-sm sm:text-base flex items-center gap-1.5 min-w-0">
+                  <div className="font-semibold text-white text-xs sm:text-base flex items-center gap-1 min-w-0 leading-tight">
                     <span className="truncate">{striker?.name ?? t.notSelected}</span>
                     {isPlayerCaptain(battingTeam, striker?.id) && <CaptainBadge />}
                   </div>
-                  <div className="text-[11px] sm:text-xs text-slate-400 flex items-center gap-1.5 mt-0.5 min-w-0">
-                    <span className="text-[10px] sm:text-[11px] font-bold text-emerald-400 whitespace-nowrap shrink-0">
+                  <div className="text-[10px] sm:text-xs text-slate-400 flex items-center gap-1 mt-0.5 min-w-0 leading-tight">
+                    <span className="font-bold text-emerald-400 whitespace-nowrap shrink-0">
                       ★ {t.strikerBadge}
                     </span>
                     <span aria-hidden="true">·</span>
@@ -132,13 +135,13 @@ export function ActivePlayersPanel({
               </div>
 
               <div className="text-right shrink-0">
-                <div className="font-mono-num text-lg sm:text-2xl font-bold text-white tabular-nums leading-tight">
+                <div className="font-mono-num text-base sm:text-2xl font-bold text-white tabular-nums leading-none sm:leading-tight">
                   {strikerStat?.runs ?? 0}
-                  <span className="text-xs sm:text-sm font-normal text-slate-400 ml-1">
+                  <span className="text-[11px] sm:text-sm font-normal text-slate-400 ml-0.5 sm:ml-1">
                     ({strikerStat?.balls ?? 0})
                   </span>
                 </div>
-                <div className="text-[10px] sm:text-[11px] font-mono-num text-slate-400 tabular-nums mt-0.5 whitespace-nowrap">
+                <div className="text-[9.5px] sm:text-[11px] font-mono-num text-slate-400 tabular-nums mt-0.5 whitespace-nowrap leading-none sm:leading-tight">
                   4s:<span className="text-slate-200">{strikerStat?.fours ?? 0}</span>{' '}
                   6s:<span className="text-slate-200">{strikerStat?.sixes ?? 0}</span>{' '}
                   SR:
@@ -154,21 +157,30 @@ export function ActivePlayersPanel({
           </div>
 
           {/* Non-Striker */}
-          <div className="p-3 sm:p-4">
+          <div className="px-2.5 py-1.5 sm:p-4">
             <div className="flex items-center justify-between gap-2 sm:gap-3">
-              <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
-                <PlayerAvatar
-                  player={nonStriker}
-                  accent={battingTeam.accent}
-                  size="md"
-                />
+              <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+                <div className="sm:hidden shrink-0">
+                  <PlayerAvatar
+                    player={nonStriker}
+                    accent={battingTeam.accent}
+                    size="sm"
+                  />
+                </div>
+                <div className="hidden sm:block shrink-0">
+                  <PlayerAvatar
+                    player={nonStriker}
+                    accent={battingTeam.accent}
+                    size="md"
+                  />
+                </div>
                 <div className="min-w-0 flex-1">
-                  <div className="font-semibold text-slate-200 text-sm sm:text-base flex items-center gap-1.5 min-w-0">
+                  <div className="font-semibold text-slate-200 text-xs sm:text-base flex items-center gap-1 min-w-0 leading-tight">
                     <span className="truncate">{nonStriker?.name ?? t.notSelected}</span>
                     {isPlayerCaptain(battingTeam, nonStriker?.id) && <CaptainBadge />}
                   </div>
-                  <div className="text-[11px] sm:text-xs text-slate-400 flex items-center gap-1.5 mt-0.5 min-w-0">
-                    <span className="text-[10px] sm:text-[11px] text-slate-300 whitespace-nowrap shrink-0">
+                  <div className="text-[10px] sm:text-xs text-slate-400 flex items-center gap-1 mt-0.5 min-w-0 leading-tight">
+                    <span className="text-slate-300 whitespace-nowrap shrink-0">
                       {t.nonStrikerLabel}
                     </span>
                     <span aria-hidden="true">·</span>
@@ -186,13 +198,13 @@ export function ActivePlayersPanel({
               </div>
 
               <div className="text-right shrink-0">
-                <div className="font-mono-num text-base sm:text-xl font-bold text-slate-200 tabular-nums leading-tight">
+                <div className="font-mono-num text-sm sm:text-xl font-bold text-slate-200 tabular-nums leading-none sm:leading-tight">
                   {nonStrikerStat?.runs ?? 0}
-                  <span className="text-xs sm:text-sm font-normal text-slate-400 ml-1">
+                  <span className="text-[11px] sm:text-sm font-normal text-slate-400 ml-0.5 sm:ml-1">
                     ({nonStrikerStat?.balls ?? 0})
                   </span>
                 </div>
-                <div className="text-[10px] sm:text-[11px] font-mono-num text-slate-400 tabular-nums mt-0.5 whitespace-nowrap">
+                <div className="text-[9.5px] sm:text-[11px] font-mono-num text-slate-400 tabular-nums mt-0.5 whitespace-nowrap leading-none sm:leading-tight">
                   4s:<span className="text-slate-300">{nonStrikerStat?.fours ?? 0}</span>{' '}
                   6s:<span className="text-slate-300">{nonStrikerStat?.sixes ?? 0}</span>{' '}
                   SR:
@@ -210,36 +222,45 @@ export function ActivePlayersPanel({
       </div>
 
       {/* Current Bowler & This Over Tracker */}
-      <div className="rounded-2xl bg-[#0e1613] border border-white/10 overflow-hidden min-w-0 flex flex-col justify-between">
-        <div className="px-3.5 sm:px-4 py-2.5 bg-[#121c18] border-b border-white/10 flex items-center justify-between gap-2">
-          <h2 className="text-xs sm:text-sm font-semibold text-slate-200 truncate">
+      <div className="rounded-xl sm:rounded-2xl bg-[#0e1613] border border-white/10 overflow-hidden min-w-0 flex flex-col justify-between">
+        <div className="px-2.5 sm:px-4 py-[0.15rem] sm:py-2.5 bg-[#121c18] border-b border-white/10 flex items-center justify-between gap-2">
+          <h2 className="text-[0.5875rem] sm:text-sm font-semibold text-slate-200 truncate">
             {t.bowlerTitle}
           </h2>
           <button
             type="button"
             onClick={onChangeBowler}
             disabled={match.status !== 'live'}
-            className="min-h-[36px] px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-medium text-amber-300 flex items-center gap-1.5 transition-colors disabled:opacity-40 whitespace-nowrap shrink-0 cursor-pointer"
+            className="min-h-[1.65rem] sm:min-h-[36px] px-2 sm:px-2.5 py-[0.025rem] sm:py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[0.556rem] sm:text-xs font-medium text-amber-300 flex items-center gap-1 transition-colors disabled:opacity-40 whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <RefreshCw className="w-3.5 h-3.5" />
+            <RefreshCw className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5" />
             <span>{t.changeBowler}</span>
           </button>
         </div>
 
-        <div className="p-3 sm:p-4 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
-            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-              <PlayerAvatar
-                player={bowler}
-                accent={bowlingTeam.accent}
-                size="md"
-              />
+        <div className="px-2.5 py-[0.275rem] sm:p-4 space-y-[0.175rem] sm:space-y-4">
+          <div className="flex items-center justify-between gap-2 sm:gap-3">
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+              <div className="sm:hidden shrink-0">
+                <PlayerAvatar
+                  player={bowler}
+                  accent={bowlingTeam.accent}
+                  size="sm"
+                />
+              </div>
+              <div className="hidden sm:block shrink-0">
+                <PlayerAvatar
+                  player={bowler}
+                  accent={bowlingTeam.accent}
+                  size="md"
+                />
+              </div>
               <div className="min-w-0 flex-1">
-                <div className="font-semibold text-white text-sm sm:text-base flex items-center gap-1.5 min-w-0">
+                <div className="font-semibold text-white text-[0.65rem] sm:text-base flex items-center gap-1 min-w-0 leading-tight">
                   <span className="truncate">{bowler?.name ?? t.selectBowler}</span>
                   {isPlayerCaptain(bowlingTeam, bowler?.id) && <CaptainBadge />}
                 </div>
-                <div className="text-[11px] sm:text-xs text-slate-400 flex items-center gap-1.5 mt-0.5 truncate">
+                <div className="text-[0.525rem] sm:text-xs text-slate-400 flex items-center gap-1 mt-0.5 truncate leading-tight">
                   <span className="shrink-0">
                     {t.ageLabel} {bowler?.age ?? '-'}
                   </span>
@@ -253,34 +274,44 @@ export function ActivePlayersPanel({
               </div>
             </div>
 
-            <div className="w-full sm:w-auto grid grid-cols-5 gap-1.5 sm:gap-3 pt-2.5 sm:pt-0 border-t sm:border-t-0 border-white/10 text-center shrink-0 font-mono-num tabular-nums">
+            <div className="grid grid-cols-5 gap-1.5 sm:gap-3 text-center shrink-0 font-mono-num tabular-nums">
               <div>
-                <div className="text-[10px] text-slate-400">O</div>
-                <div className="text-xs sm:text-sm font-bold text-white">
+                <div className="text-[8.5px] sm:text-[10px] text-slate-400 leading-none">
+                  O
+                </div>
+                <div className="text-[0.5875rem] sm:text-sm font-bold text-white leading-tight mt-0.5">
                   {formatOvers(bowlerStat?.ballsBowled ?? 0)}
                 </div>
               </div>
               <div>
-                <div className="text-[10px] text-slate-400">M</div>
-                <div className="text-xs sm:text-sm font-bold text-slate-300">
+                <div className="text-[8.5px] sm:text-[10px] text-slate-400 leading-none">
+                  M
+                </div>
+                <div className="text-[0.5875rem] sm:text-sm font-bold text-slate-300 leading-tight mt-0.5">
                   {bowlerStat?.maidens ?? 0}
                 </div>
               </div>
               <div>
-                <div className="text-[10px] text-slate-400">R</div>
-                <div className="text-xs sm:text-sm font-bold text-slate-200">
+                <div className="text-[8.5px] sm:text-[10px] text-slate-400 leading-none">
+                  R
+                </div>
+                <div className="text-[0.5875rem] sm:text-sm font-bold text-slate-200 leading-tight mt-0.5">
                   {bowlerStat?.runsConceded ?? 0}
                 </div>
               </div>
               <div>
-                <div className="text-[10px] text-slate-400">W</div>
-                <div className="text-xs sm:text-sm font-bold text-amber-400">
+                <div className="text-[8.5px] sm:text-[10px] text-slate-400 leading-none">
+                  W
+                </div>
+                <div className="text-[0.5875rem] sm:text-sm font-bold text-amber-400 leading-tight mt-0.5">
                   {bowlerStat?.wickets ?? 0}
                 </div>
               </div>
               <div>
-                <div className="text-[10px] text-slate-400">ECO</div>
-                <div className="text-xs sm:text-sm font-bold text-emerald-300">
+                <div className="text-[8.5px] sm:text-[10px] text-slate-400 leading-none">
+                  ECO
+                </div>
+                <div className="text-[0.5875rem] sm:text-sm font-bold text-emerald-300 leading-tight mt-0.5">
                   {calculateEconomy(
                     bowlerStat?.runsConceded ?? 0,
                     bowlerStat?.ballsBowled ?? 0
@@ -291,8 +322,8 @@ export function ActivePlayersPanel({
           </div>
 
           {/* Ball-by-Ball Current Over Tracker */}
-          <div className="pt-3 border-t border-white/10">
-            <div className="flex items-center justify-between text-xs text-slate-400 mb-2 gap-2">
+          <div className="pt-[0.175rem] sm:pt-3 border-t border-white/10">
+            <div className="flex items-center justify-between text-[0.55rem] sm:text-xs text-slate-400 mb-[0.05rem] sm:mb-2 gap-2 leading-none sm:leading-tight">
               <span className="truncate">
                 {t.thisOver} ({currentOverNumber} {t.overNumberSuffix})
               </span>
@@ -300,11 +331,11 @@ export function ActivePlayersPanel({
                 {currentOverRuns} {t.runsWord}
               </span>
             </div>
-            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            <div className="flex flex-wrap items-center gap-1 sm:gap-2">
               {inn.currentOverDeliveries.map((d) => (
                 <div
                   key={d.id}
-                  className={`min-w-[34px] sm:min-w-[38px] h-8 sm:h-9 px-2 rounded-lg border flex items-center justify-center font-mono-num text-xs tabular-nums ${getDeliveryChipStyle(
+                  className={`min-w-[1.55rem] sm:min-w-[38px] h-[1.55rem] sm:h-9 px-1 sm:px-2 rounded-md sm:rounded-lg border flex items-center justify-center font-mono-num text-[0.5875rem] sm:text-xs tabular-nums ${getDeliveryChipStyle(
                     d
                   )}`}
                   title={d.label}
@@ -315,7 +346,7 @@ export function ActivePlayersPanel({
               {Array.from({ length: remainingSlots }).map((_, idx) => (
                 <div
                   key={`empty_${idx}`}
-                  className="w-8 sm:w-9 h-8 sm:h-9 rounded-lg border border-dashed border-white/15 bg-[#0a100e] flex items-center justify-center text-[11px] text-slate-600"
+                  className="w-[1.55rem] sm:w-9 h-[1.55rem] sm:h-9 rounded-md sm:rounded-lg border border-dashed border-white/15 bg-[#0a100e] flex items-center justify-center text-[0.525rem] sm:text-[11px] text-slate-600"
                 >
                   •
                 </div>

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Edit2, FileDown, Plus, Trash2, Upload, X } from 'lucide-react';
+import { Edit2, FileDown, Plus, Search, Trash2, Upload, X } from 'lucide-react';
 import { Translations } from '../i18n/translations';
 import {
   BattingStyle,
@@ -84,6 +84,7 @@ export function SquadDirectoryTab({
   const [editingPlayer, setEditingPlayer] = useState<Player | null>(null);
   const [profilePlayer, setProfilePlayer] = useState<Player | null>(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
 
   const [pName, setPName] = useState('');
   const [pAge, setPAge] = useState(24);
@@ -307,12 +308,69 @@ export function SquadDirectoryTab({
         )}
       </div>
 
+      {/* Player Search Box (works for both teams) */}
+      <div className="relative">
+        <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+        <input
+          type="text"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          placeholder={t.squadSearchPlaceholder}
+          className="w-full min-h-[44px] pl-10 pr-10 rounded-xl bg-[#0e1613] border border-white/15 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-emerald-400"
+        />
+        {searchQuery && (
+          <button
+            type="button"
+            onClick={() => setSearchQuery('')}
+            aria-label={t.clearSearchLabel}
+            className="w-8 h-8 rounded-lg hover:bg-white/10 flex items-center justify-center text-slate-400 hover:text-white absolute right-1.5 top-1/2 -translate-y-1/2 cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
+      </div>
+
       {/* Players List Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-        {activeTeam.players.map((player, index) => {
-          const stats = getPlayerCareerStats(uniqueMatches, player.id);
-          const isProtected = protectedPlayerIds.has(player.id);
-          const isConfirmingDelete = deleteConfirmId === player.id;
+      {(() => {
+        const q = searchQuery.trim().toLowerCase();
+        const filteredEntries = activeTeam.players
+          .map((player, index) => ({ player, index }))
+          .filter(({ player }) =>
+            q ? player.name.toLowerCase().includes(q) : true
+          );
+        const otherTeam = match.teams.find((tm) => tm.id !== activeTeam.id);
+        const hasOtherTeamMatch =
+          q.length > 0 &&
+          Boolean(
+            otherTeam?.players.some((p) => p.name.toLowerCase().includes(q))
+          );
+
+        if (filteredEntries.length === 0) {
+          return (
+            <div className="rounded-2xl bg-[#0e1613] border border-white/10 p-8 text-center space-y-3">
+              <Search className="w-7 h-7 text-slate-500 mx-auto" />
+              <p className="text-sm font-semibold text-slate-200">
+                {hasOtherTeamMatch
+                  ? t.viewerOtherTeamMatchHint
+                  : t.noPlayersMatchFilter}
+              </p>
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="min-h-[40px] px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs cursor-pointer"
+              >
+                {t.clearSearchLabel}
+              </button>
+            </div>
+          );
+        }
+
+        return (
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+            {filteredEntries.map(({ player, index }) => {
+              const stats = getPlayerCareerStats(uniqueMatches, player.id);
+              const isProtected = protectedPlayerIds.has(player.id);
+              const isConfirmingDelete = deleteConfirmId === player.id;
 
           return (
             <div
@@ -352,41 +410,18 @@ export function SquadDirectoryTab({
                     </div>
                   </div>
                 </div>
-
-                <div className="flex items-center gap-1 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => openEditPlayer(player)}
-                    className="min-h-[38px] min-w-[38px] rounded-lg bg-white/5 hover:bg-white/10 flex items-center justify-center text-slate-300 hover:text-white cursor-pointer"
-                    aria-label={player.name}
-                  >
-                    <Edit2 className="w-4 h-4" />
-                  </button>
-                  {!isProtected && activeTeam.players.length > 2 && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setDeleteConfirmId(
-                          isConfirmingDelete ? null : player.id
-                        )
-                      }
-                      className="min-h-[38px] min-w-[38px] rounded-lg bg-white/5 hover:bg-rose-500/20 flex items-center justify-center text-slate-400 hover:text-rose-400 cursor-pointer"
-                      aria-label={t.deleteMatch}
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  )}
-                </div>
               </div>
 
               {isConfirmingDelete && (
-                <div className="rounded-xl bg-rose-500/15 border border-rose-500/35 p-2.5 flex items-center justify-between gap-2 text-xs">
-                  <span className="text-rose-200">{t.confirmDeletePlayer}</span>
-                  <div className="flex gap-2 shrink-0">
+                <div className="rounded-xl bg-rose-500/15 border border-rose-500/35 p-3 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+                  <span className="text-rose-200 font-medium">
+                    {t.confirmDeletePlayer}
+                  </span>
+                  <div className="flex gap-2.5 shrink-0">
                     <button
                       type="button"
                       onClick={() => setDeleteConfirmId(null)}
-                      className="px-2.5 py-1 rounded bg-white/10 text-slate-200 cursor-pointer"
+                      className="min-h-[40px] px-3.5 rounded-lg bg-white/10 hover:bg-white/15 text-slate-200 font-semibold cursor-pointer"
                     >
                       {t.no}
                     </button>
@@ -396,7 +431,7 @@ export function SquadDirectoryTab({
                         onDeletePlayer(activeTeam.id, player.id);
                         setDeleteConfirmId(null);
                       }}
-                      className="px-2.5 py-1 rounded bg-rose-600 text-white font-bold cursor-pointer"
+                      className="min-h-[40px] px-3.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold cursor-pointer"
                     >
                       {t.yesDelete}
                     </button>
@@ -451,18 +486,47 @@ export function SquadDirectoryTab({
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => setProfilePlayer(player)}
-                className="w-full min-h-[38px] px-3 rounded-xl bg-white/5 hover:bg-emerald-500/15 border border-white/10 hover:border-emerald-500/35 text-xs font-semibold text-emerald-300 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-              >
-                <FileDown className="w-3.5 h-3.5 shrink-0" />
-                <span>{t.viewProfilePdf}</span>
-              </button>
+              {/* Spacious Action Buttons: Profile, Edit, Delete */}
+              <div className="flex items-center gap-3 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setProfilePlayer(player)}
+                  className="flex-1 min-h-[44px] px-3 rounded-xl bg-white/5 hover:bg-emerald-500/15 border border-white/10 hover:border-emerald-500/35 text-xs font-semibold text-emerald-300 flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <FileDown className="w-4 h-4 shrink-0" />
+                  <span>{t.viewProfilePdf}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => openEditPlayer(player)}
+                  className="min-h-[44px] min-w-[44px] rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 flex items-center justify-center text-slate-300 hover:text-white transition-colors cursor-pointer shrink-0"
+                  aria-label={player.name}
+                >
+                  <Edit2 className="w-4 h-4" />
+                </button>
+
+                {!isProtected && activeTeam.players.length > 2 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setDeleteConfirmId(
+                        isConfirmingDelete ? null : player.id
+                      )
+                    }
+                    className="min-h-[44px] min-w-[44px] rounded-xl bg-white/5 hover:bg-rose-500/20 border border-white/10 flex items-center justify-center text-slate-400 hover:text-rose-400 transition-colors cursor-pointer shrink-0"
+                    aria-label={t.deleteMatch}
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
             </div>
-          );
-        })}
-      </div>
+              );
+            })}
+          </div>
+        );
+      })()}
 
       {/* Add / Edit Player Modal */}
       {modalOpen && (

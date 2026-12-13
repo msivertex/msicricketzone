@@ -202,6 +202,147 @@
         }
       },
       "required": ["id", "ownerId", "title", "status", "rules", "teams", "currentInningsIndex", "innings", "createdAt", "updatedAt"]
+    },
+    "LiveShare": {
+      "title": "LiveShare",
+      "description": "Public read-only live match broadcast snapshot (no PII, no player photos) shared via direct link.",
+      "type": "object",
+      "properties": {
+        "shareId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "matchId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 150
+        },
+        "status": {
+          "type": "string",
+          "enum": ["live", "innings_break", "completed"]
+        },
+        "oversLimit": {
+          "type": "integer"
+        },
+        "target": {
+          "type": "integer"
+        },
+        "resultText": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "currentInningsNumber": {
+          "type": "integer"
+        },
+        "battingTeamName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "battingTeamShort": {
+          "type": "string",
+          "maxLength": 8
+        },
+        "battingTeamAccent": {
+          "type": "string",
+          "enum": ["emerald", "amber"]
+        },
+        "bowlingTeamName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "bowlingTeamShort": {
+          "type": "string",
+          "maxLength": 8
+        },
+        "runs": {
+          "type": "integer"
+        },
+        "wickets": {
+          "type": "integer"
+        },
+        "legalBalls": {
+          "type": "integer"
+        },
+        "crr": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "rrr": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "extrasTotal": {
+          "type": "integer"
+        },
+        "isFreeHit": {
+          "type": "boolean"
+        },
+        "firstInningsSummary": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "striker": {
+          "type": "object"
+        },
+        "nonStriker": {
+          "type": "object"
+        },
+        "bowler": {
+          "type": "object"
+        },
+        "currentOverNumber": {
+          "type": "integer"
+        },
+        "currentOverRuns": {
+          "type": "integer"
+        },
+        "thisOver": {
+          "type": "array"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "shareId",
+        "ownerId",
+        "matchId",
+        "title",
+        "status",
+        "oversLimit",
+        "currentInningsNumber",
+        "battingTeamName",
+        "battingTeamShort",
+        "battingTeamAccent",
+        "bowlingTeamName",
+        "bowlingTeamShort",
+        "runs",
+        "wickets",
+        "legalBalls",
+        "crr",
+        "rrr",
+        "extrasTotal",
+        "isFreeHit",
+        "currentOverNumber",
+        "currentOverRuns",
+        "thisOver",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -220,6 +361,10 @@
     "/users/{userId}/matches/{matchId}": {
       "schema": { "$ref": "#/entities/Match" },
       "description": "Live and completed cricket matches stored under the user's Gmail account."
+    },
+    "/liveShares/{shareId}": {
+      "schema": { "$ref": "#/entities/LiveShare" },
+      "description": "Public read-only live match broadcast snapshot readable only by direct shareId (no listing allowed)."
     }
   }
 }

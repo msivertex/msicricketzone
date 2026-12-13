@@ -1,11 +1,14 @@
 import { useState } from 'react';
-import { FileDown, Loader2 } from 'lucide-react';
+import { FileDown, Loader2, Trophy } from 'lucide-react';
 import { Translations } from '../i18n/translations';
-import { MatchState, OverSummary } from '../types/cricket';
+import { MatchState } from '../types/cricket';
 import {
+  buildInningsOvers,
   calculateEconomy,
+  calculateMatchMvp,
   calculateRunRate,
   calculateStrikeRate,
+  formatDeliveryChipLabel,
   formatOvers,
   getActivePlayingPlayers,
   getBenchPlayers,
@@ -15,6 +18,8 @@ import {
 } from '../utils/cricketEngine';
 import { exportMatchScorecardPdf } from '../utils/pdfExporter';
 import { CaptainBadge } from './CaptainBadge';
+import { MatchChartsSection } from './MatchChartsSection';
+import { MatchCommentarySection } from './MatchCommentarySection';
 import { PlayerAvatar } from './PlayerAvatar';
 
 interface ScorecardTabProps {
@@ -53,22 +58,9 @@ export function ScorecardTab({ match, t }: ScorecardTabProps) {
   const benchPlayers = getBenchPlayers(battingTeam);
   const bowlingBenchPlayers = getBenchPlayers(bowlingTeam);
 
-  const allOvers: (OverSummary & { inProgress?: boolean })[] = [
-    ...inn.completedOvers,
-  ];
-  if (inn.currentOverDeliveries.length > 0 && !inn.isCompleted) {
-    allOvers.push({
-      overNumber: inn.completedOvers.length + 1,
-      bowlerId: inn.currentOverDeliveries[0].bowlerId,
-      runs: inn.currentOverDeliveries.reduce((s, d) => s + d.totalRuns, 0),
-      wickets: inn.currentOverDeliveries.filter((d) => d.isWicket).length,
-      isMaiden: false,
-      deliveries: inn.currentOverDeliveries,
-      inProgress: true,
-    });
-  }
-
+  const allOvers = buildInningsOvers(inn);
   const maxRunsInOver = Math.max(12, ...allOvers.map((o) => o.runs));
+  const mvp = match.status === 'completed' ? calculateMatchMvp(match) : null;
 
   return (
     <div className="space-y-5">
@@ -119,7 +111,7 @@ export function ScorecardTab({ match, t }: ScorecardTabProps) {
             type="button"
             disabled={exportingPdf}
             onClick={handleDownloadPdf}
-            className="min-h-[44px] px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 font-bold text-xs flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="min-h-[44px] px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-bold text-xs flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             {exportingPdf ? (
               <Loader2 className="w-4 h-4 animate-spin shrink-0" />
@@ -158,6 +150,37 @@ export function ScorecardTab({ match, t }: ScorecardTabProps) {
           </span>
         </div>
       </div>
+
+      {/* MVP / Player of the Match Banner (Completed Matches) */}
+      {mvp && (
+        <div className="rounded-2xl bg-gradient-to-r from-amber-500/15 via-emerald-500/10 to-[#0e1613] border border-amber-400/35 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center shrink-0">
+              <Trophy className="w-5 h-5 text-amber-300" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-[11px] font-bold uppercase tracking-wide text-amber-300">
+                {t.mvpTitle}
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5 text-sm sm:text-base font-bold text-white">
+                <span className="truncate">{mvp.playerName}</span>
+                <span className="px-1.5 py-0.5 rounded bg-white/10 font-mono-num text-[10px] font-semibold text-emerald-300 shrink-0">
+                  {mvp.teamShortName}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2.5 shrink-0">
+            <span className="font-mono-num text-xs sm:text-sm font-bold text-slate-100 tabular-nums">
+              {mvp.summary}
+            </span>
+            <span className="px-2 py-0.5 rounded-lg bg-amber-500/20 border border-amber-400/35 font-mono-num text-[11px] font-bold text-amber-200 tabular-nums">
+              {mvp.points} {t.mvpPointsLabel}
+            </span>
+          </div>
+        </div>
+      )}
 
       {/* Batting Scorecard Table */}
       <div className="rounded-2xl bg-[#0e1613] border border-white/10 overflow-hidden">
@@ -458,20 +481,28 @@ export function ScorecardTab({ match, t }: ScorecardTabProps) {
                       </span>
                     </div>
                     <div className="flex flex-wrap gap-1.5">
-                      {ov.deliveries.map((d) => (
-                        <span
-                          key={d.id}
-                          className={`px-2 py-0.5 rounded text-[11px] font-mono-num border ${
-                            d.isWicket
-                              ? 'bg-rose-600/80 border-rose-400 text-white font-bold'
-                              : d.runsOffBat === 4 || d.runsOffBat === 6
-                              ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-300 font-bold'
-                              : 'bg-[#15201c] border-white/10 text-slate-300'
-                          }`}
-                        >
-                          {d.label}
-                        </span>
-                      ))}
+                      {ov.deliveries.map((d) => {
+                        const chipLabel = formatDeliveryChipLabel(d);
+                        const isDot = chipLabel === '0';
+                        return (
+                          <span
+                            key={d.id}
+                            className={`min-w-[26px] text-center px-2 py-0.5 rounded text-[11px] font-mono-num border ${
+                              d.isWicket
+                                ? 'bg-rose-600/80 border-rose-400 text-white font-bold'
+                                : d.runsOffBat === 4 || d.runsOffBat === 6
+                                ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-300 font-bold'
+                                : d.extraType === 'wide' || d.extraType === 'noball'
+                                ? 'bg-amber-500/15 border-amber-400/40 text-amber-300 font-semibold'
+                                : isDot
+                                ? 'bg-[#121a17] border-white/15 text-slate-300 font-semibold'
+                                : 'bg-[#15201c] border-white/10 text-slate-200'
+                            }`}
+                          >
+                            {chipLabel}
+                          </span>
+                        );
+                      })}
                     </div>
                   </div>
                 );
@@ -480,6 +511,12 @@ export function ScorecardTab({ match, t }: ScorecardTabProps) {
           </div>
         </div>
       )}
+
+      {/* Manhattan & Worm Charts */}
+      <MatchChartsSection match={match} t={t} />
+
+      {/* Auto-generated Ball-by-Ball Commentary */}
+      <MatchCommentarySection match={match} innings={inn} t={t} />
     </div>
   );
 }

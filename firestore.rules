@@ -95,12 +95,13 @@ service cloud.firestore {
         && data.status in ['live', 'innings_break', 'completed']
         && data.rules is map
         && data.rules.keys().hasAll(['oversLimit', 'playersPerSide', 'wideExtraRun', 'noBallExtraRun', 'autoRotateStrike'])
-        && data.rules.keys().hasOnly(['oversLimit', 'playersPerSide', 'wideExtraRun', 'noBallExtraRun', 'autoRotateStrike'])
+        && data.rules.keys().hasOnly(['oversLimit', 'playersPerSide', 'wideExtraRun', 'noBallExtraRun', 'autoRotateStrike', 'freeHitOnNoBall'])
         && data.rules.oversLimit is int && data.rules.oversLimit >= 1 && data.rules.oversLimit <= 50
         && data.rules.playersPerSide is int && data.rules.playersPerSide >= 2 && data.rules.playersPerSide <= 15
         && data.rules.wideExtraRun is bool
         && data.rules.noBallExtraRun is bool
         && data.rules.autoRotateStrike is bool
+        && (!('freeHitOnNoBall' in data.rules) || data.rules.freeHitOnNoBall is bool)
         && data.teams is list && data.teams.size() == 2
         && data.currentInningsIndex is int && (data.currentInningsIndex == 0 || data.currentInningsIndex == 1)
         && data.innings is list && data.innings.size() >= 1 && data.innings.size() <= 2
@@ -108,6 +109,85 @@ service cloud.firestore {
         && (!('resultText' in data) || data.resultText == null || (data.resultText is string && data.resultText.size() <= 300))
         && (!('toss' in data) || data.toss == null || data.toss is map)
         && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLiveShareBatter(b) {
+      return b == null || (
+        b is map
+        && b.keys().hasAll(['name', 'runs', 'balls', 'fours', 'sixes', 'sr', 'isCaptain'])
+        && b.keys().hasOnly(['name', 'runs', 'balls', 'fours', 'sixes', 'sr', 'isCaptain'])
+        && b.name is string && b.name.size() >= 1 && b.name.size() <= 100
+        && b.runs is int && b.runs >= 0 && b.runs <= 2000
+        && b.balls is int && b.balls >= 0 && b.balls <= 2000
+        && b.fours is int && b.fours >= 0 && b.fours <= 500
+        && b.sixes is int && b.sixes >= 0 && b.sixes <= 500
+        && b.sr is string && b.sr.size() >= 1 && b.sr.size() <= 16
+        && b.isCaptain is bool
+      );
+    }
+
+    function isValidLiveShareBowler(b) {
+      return b == null || (
+        b is map
+        && b.keys().hasAll(['name', 'overs', 'maidens', 'runs', 'wickets', 'eco', 'isCaptain'])
+        && b.keys().hasOnly(['name', 'overs', 'maidens', 'runs', 'wickets', 'eco', 'isCaptain'])
+        && b.name is string && b.name.size() >= 1 && b.name.size() <= 100
+        && b.overs is string && b.overs.size() >= 1 && b.overs.size() <= 16
+        && b.maidens is int && b.maidens >= 0 && b.maidens <= 100
+        && b.runs is int && b.runs >= 0 && b.runs <= 1000
+        && b.wickets is int && b.wickets >= 0 && b.wickets <= 20
+        && b.eco is string && b.eco.size() >= 1 && b.eco.size() <= 16
+        && b.isCaptain is bool
+      );
+    }
+
+    function isValidLiveShare(data, shareId) {
+      return data.keys().hasAll([
+          'shareId', 'ownerId', 'matchId', 'title', 'status', 'oversLimit',
+          'currentInningsNumber', 'battingTeamName', 'battingTeamShort', 'battingTeamAccent',
+          'bowlingTeamName', 'bowlingTeamShort', 'runs', 'wickets', 'legalBalls',
+          'crr', 'rrr', 'extrasTotal', 'isFreeHit', 'currentOverNumber', 'currentOverRuns',
+          'thisOver', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'shareId', 'ownerId', 'matchId', 'title', 'status', 'oversLimit', 'target', 'resultText',
+          'currentInningsNumber', 'battingTeamName', 'battingTeamShort', 'battingTeamAccent',
+          'bowlingTeamName', 'bowlingTeamShort', 'runs', 'wickets', 'legalBalls',
+          'crr', 'rrr', 'extrasTotal', 'isFreeHit', 'firstInningsSummary',
+          'striker', 'nonStriker', 'bowler', 'currentOverNumber', 'currentOverRuns',
+          'thisOver', 'updatedAt'
+        ])
+        && isValidId(data.shareId)
+        && data.shareId == shareId
+        && data.shareId.size() >= 4
+        && isValidId(data.ownerId)
+        && isValidId(data.matchId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 150
+        && data.status in ['live', 'innings_break', 'completed']
+        && data.oversLimit is int && data.oversLimit >= 1 && data.oversLimit <= 50
+        && (!('target' in data) || data.target == null || (data.target is int && data.target >= 0 && data.target <= 5000))
+        && (!('resultText' in data) || data.resultText == null || (data.resultText is string && data.resultText.size() <= 300))
+        && data.currentInningsNumber is int && (data.currentInningsNumber == 1 || data.currentInningsNumber == 2)
+        && data.battingTeamName is string && data.battingTeamName.size() >= 1 && data.battingTeamName.size() <= 100
+        && data.battingTeamShort is string && data.battingTeamShort.size() >= 1 && data.battingTeamShort.size() <= 8
+        && data.battingTeamAccent in ['emerald', 'amber']
+        && data.bowlingTeamName is string && data.bowlingTeamName.size() >= 1 && data.bowlingTeamName.size() <= 100
+        && data.bowlingTeamShort is string && data.bowlingTeamShort.size() >= 1 && data.bowlingTeamShort.size() <= 8
+        && data.runs is int && data.runs >= 0 && data.runs <= 5000
+        && data.wickets is int && data.wickets >= 0 && data.wickets <= 20
+        && data.legalBalls is int && data.legalBalls >= 0 && data.legalBalls <= 500
+        && data.crr is string && data.crr.size() >= 1 && data.crr.size() <= 16
+        && data.rrr is string && data.rrr.size() >= 1 && data.rrr.size() <= 16
+        && data.extrasTotal is int && data.extrasTotal >= 0 && data.extrasTotal <= 1000
+        && data.isFreeHit is bool
+        && (!('firstInningsSummary' in data) || data.firstInningsSummary == null || (data.firstInningsSummary is string && data.firstInningsSummary.size() <= 120))
+        && (!('striker' in data) || isValidLiveShareBatter(data.striker))
+        && (!('nonStriker' in data) || isValidLiveShareBatter(data.nonStriker))
+        && (!('bowler' in data) || isValidLiveShareBowler(data.bowler))
+        && data.currentOverNumber is int && data.currentOverNumber >= 1 && data.currentOverNumber <= 50
+        && data.currentOverRuns is int && data.currentOverRuns >= 0 && data.currentOverRuns <= 200
+        && data.thisOver is list && data.thisOver.size() <= 25
         && data.updatedAt is timestamp;
     }
 
@@ -213,6 +293,29 @@ service cloud.firestore {
 
         allow delete: if isValidId(userId) && isValidId(matchId) && isVerifiedOwner(userId);
       }
+    }
+
+    // Public Read-Only Live Match Share Snapshots (no PII, get only by direct shareId, no listing)
+    match /liveShares/{shareId} {
+      allow get: if isValidId(shareId) && shareId.size() >= 4;
+      allow list: if false;
+
+      allow create: if isValidId(shareId)
+        && shareId.size() >= 4
+        && isVerifiedOwner(incoming().ownerId)
+        && isValidLiveShare(incoming(), shareId)
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(shareId)
+        && shareId.size() >= 4
+        && isVerifiedOwner(existing().ownerId)
+        && isValidLiveShare(incoming(), shareId)
+        && incoming().shareId == existing().shareId
+        && incoming().ownerId == existing().ownerId
+        && incoming().matchId == existing().matchId
+        && incoming().updatedAt == request.time;
+
+      allow delete: if isValidId(shareId) && isVerifiedOwner(existing().ownerId);
     }
   }
 }

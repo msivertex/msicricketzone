@@ -289,25 +289,104 @@ export interface Translations {
   authSafeOfflineNote: string;
   authSelectAccountHint: string;
   authErrorDismiss: string;
+  endMatchBtn: string;
+  endMatchModalTitle: string;
+  endMatchModalSub: string;
+  endAndDeclareResult: string;
+  endAndDeclareSub: string;
+  abandonMatchBtn: string;
+  abandonMatchSub: string;
+  endMatchNoResultHint: string;
+  freeHitTitle: string;
+  freeHitDesc: string;
+  freeHitBadge: string;
+  endInningsBtn: string;
+  endInningsModalTitle: string;
+  endInningsModalSub1: string;
+  endInningsModalSub2: string;
+  endInningsConfirmBtn: string;
+  selectDismissalPrompt: string;
+  historyLiveSection: string;
+  historyCompletedSection: string;
+  historySearchPlaceholder: string;
+  filterAllMatches: string;
+  filterDecided: string;
+  filterNoResult: string;
+  noMatchesFoundTitle: string;
+  clearFiltersBtn: string;
+  squadSearchPlaceholder: string;
+  clearSearchLabel: string;
+  shareLiveBtn: string;
+  shareLiveModalTitle: string;
+  shareLiveModalSub: string;
+  shareOnWhatsApp: string;
+  copyLinkBtn: string;
+  linkCopiedLabel: string;
+  shareLiveActiveNote: string;
+  shareLiveSignInNote: string;
+  sharePublishingLabel: string;
+  viewerReadOnlyBadge: string;
+  viewerUpdatingLabel: string;
+  viewerLastUpdated: string;
+  viewerLoadingLabel: string;
+  viewerNotFoundTitle: string;
+  viewerNotFoundSub: string;
+  viewerErrorLabel: string;
+  viewerOtherTeamMatchHint: string;
+  commentaryTitle: string;
+  commentarySub: string;
+  commentaryEmpty: string;
+  commentaryToWord: string;
+  commentaryDotBall: string;
+  commentarySingle: string;
+  commentaryRuns: string;
+  commentaryFour: string;
+  commentarySix: string;
+  commentaryWicket: string;
+  commentaryWide: string;
+  commentaryNoBall: string;
+  commentaryBye: string;
+  commentaryLegBye: string;
+  commentaryFreeHitTag: string;
+  commentaryOutWord: string;
+  commentaryNewestFirst: string;
+  commentaryMatchOrder: string;
+  chartsSectionTitle: string;
+  chartsEmptyState: string;
+  manhattanTitle: string;
+  manhattanSub: string;
+  wormTitle: string;
+  wormSub: string;
+  chartOverAxis: string;
+  chartRunsAxis: string;
+  careerOverviewTitle: string;
+  inningsBattedLabel: string;
+  totalRunsLabel: string;
+  ballsFacedLabel: string;
+  foursLabel: string;
+  sixesLabel: string;
+  mvpTitle: string;
+  mvpShortLabel: string;
+  mvpPointsLabel: string;
 }
 
 const RAW_DICTIONARY: Record<keyof Translations, [string, string, string]> = {
   // [English, Bengali, Mixed]
   appName: ['MSI Cricket Zone', 'MSI Cricket Zone', 'MSI Cricket Zone'],
-  brandSub: ['Live Scorer', 'লাইভ স্কোরার', 'লাইভ Scorer'],
+  brandSub: ['Live Scorer', 'লাইভ স্কোরার', 'Live Scorer'],
   newMatch: ['New Match', 'নতুন ম্যাচ', 'New Match'],
-  languageLabel: ['Language', 'ভাষা', 'ভাষা · Language'],
+  languageLabel: ['Language', 'ভাষা', 'Language'],
   langEn: ['English', 'English', 'English'],
   langBn: ['বাংলা', 'বাংলা', 'বাংলা'],
   langMixed: ['Mixed', 'মিশ্র', 'Mixed'],
 
-  navLive: ['Live Score', 'লাইভ স্কোর', 'লাইভ · Live'],
-  navLiveShort: ['Live', 'লাইভ', 'লাইভ'],
+  navLive: ['Live Score', 'লাইভ স্কোর', 'Live Score'],
+  navLiveShort: ['Live', 'লাইভ', 'Live'],
   navScorecard: ['Scorecard', 'স্কোরকার্ড', 'Scorecard'],
   navScorecardShort: ['Card', 'কার্ড', 'Card'],
-  navHistory: ['History', 'ম্যাচ ইতিহাস', 'Match History'],
+  navHistory: ['History', 'ম্যাচ ইতিহাস', 'History'],
   navHistoryShort: ['History', 'ইতিহাস', 'History'],
-  navSquads: ['Squads', 'দল ও খেলোয়াড়', 'দল · Squads'],
+  navSquads: ['Squads', 'দল ও খেলোয়াড়', 'Squads'],
   navSquadsShort: ['Squads', 'দল', 'Squads'],
   navSetup: ['Setup', 'সেটআপ', 'Setup'],
   navSetupShort: ['Setup', 'সেটআপ', 'Setup'],
@@ -315,7 +394,7 @@ const RAW_DICTIONARY: Record<keyof Translations, [string, string, string]> = {
   signInGoogle: ['Sign in with Google', 'গুগল দিয়ে সাইন ইন', 'Sign in with Google'],
   signOut: ['Sign Out', 'সাইন আউট', 'Sign Out'],
   signingIn: ['Signing in...', 'সাইন ইন হচ্ছে...', 'Signing in...'],
-  accountTitle: ['Account & Cloud Sync', 'অ্যাকাউন্ট ও ব্যাকআপ', 'Gmail অ্যাকাউন্ট ও ব্যাকআপ'],
+  accountTitle: ['Account & Cloud Sync', 'অ্যাকাউন্ট ও ব্যাকআপ', 'Account & Cloud Sync'],
   guestMode: ['Guest Local Mode', 'গেস্ট লোকাল মোড', 'Guest Local Mode'],
   guestHint: [
     'Sign in with Gmail to permanently save matches, squads & career stats to your account.',
@@ -334,15 +413,15 @@ const RAW_DICTIONARY: Record<keyof Translations, [string, string, string]> = {
   statusBreak: ['INNINGS BREAK', 'ইনিংস বিরতি', 'INNINGS BREAK'],
   statusCompleted: ['COMPLETED', 'সমাপ্ত', 'COMPLETED'],
   oversUnit: ['Overs', 'ওভার', 'Overs'],
-  vs: ['vs', 'বনাম', 'বনাম'],
+  vs: ['vs', 'বনাম', 'vs'],
   crrLabel: ['CRR', 'বর্তমান রেট', 'CRR'],
   rrrLabel: ['RRR', 'প্রয়োজনীয় রেট', 'RRR'],
   targetLabel: ['Target', 'লক্ষ্য', 'Target'],
   extrasLabel: ['Extras', 'অতিরিক্ত', 'Extras'],
-  needRunsPrefix: ['Need', 'জয়ের জন্য চাই', 'প্রয়োজন'],
-  runsWord: ['runs', 'রান', 'Runs'],
-  ballsRemainingPrefix: ['from', 'বাকি', 'বাকি'],
-  ballsWord: ['balls', 'বল', 'Balls'],
+  needRunsPrefix: ['Need', 'জয়ের জন্য চাই', 'Need'],
+  runsWord: ['runs', 'রান', 'runs'],
+  ballsRemainingPrefix: ['from', 'বাকি', 'from'],
+  ballsWord: ['balls', 'বল', 'balls'],
   inningsBreakTitle: ['1st Innings Complete! Target is', '১ম ইনিংস শেষ! জয়ের লক্ষ্য', '1st Innings Complete! Target'],
   inningsBreakSub: [
     'Select opening batters and bowler to start the 2nd innings.',
@@ -359,16 +438,16 @@ const RAW_DICTIONARY: Record<keyof Translations, [string, string, string]> = {
   undo: ['Undo', 'পূর্বাবস্থা', 'Undo'],
   swapStrike: ['Swap', 'প্রান্ত বদল', 'Swap'],
 
-  battersTitle: ['Batters', 'বর্তমান ব্যাটার', 'বর্তমান Batters'],
-  bowlerTitle: ['Current Bowler', 'বর্তমান বোলার', 'বর্তমান Bowler'],
+  battersTitle: ['Batters', 'বর্তমান ব্যাটার', 'Batters'],
+  bowlerTitle: ['Current Bowler', 'বর্তমান বোলার', 'Current Bowler'],
   changeBowler: ['Change Bowler', 'বোলার বদল', 'Change Bowler'],
   strikerBadge: ['STRIKER', 'স্ট্রাইকার', 'STRIKER'],
   nonStrikerLabel: ['Non-Striker', 'নন-স্ট্রাইকার', 'Non-Striker'],
-  ageLabel: ['Age', 'বয়স', 'বয়স'],
+  ageLabel: ['Age', 'বয়স', 'Age'],
   thisOver: ['This Over', 'চলতি ওভার', 'This Over'],
   overNumberSuffix: ['Over', 'তম ওভার', 'Over'],
-  notSelected: ['Not Selected', 'নির্বাচিত নয়', 'নির্বাচিত নয়'],
-  selectBowler: ['Select Bowler', 'বোলার বাছুন', 'Bowler বাছুন'],
+  notSelected: ['Not Selected', 'নির্বাচিত নয়', 'Not Selected'],
+  selectBowler: ['Select Bowler', 'বোলার বাছুন', 'Select Bowler'],
 
   consoleTitle: ['Scoring Console', 'স্কোরিং প্যানেল', 'One-Tap Scoring Console'],
   consoleSub: [
@@ -390,41 +469,41 @@ const RAW_DICTIONARY: Record<keyof Translations, [string, string, string]> = {
   sixRun: ['SIX', 'ছয়', 'SIX'],
   extrasSection: ['Extras', 'অতিরিক্ত রান', 'Extras'],
   wideLabel: ['Wide', 'ওয়াইড', 'Wide'],
-  wideSub: ['WD', 'ওয়াইড', 'ওয়াইড'],
+  wideSub: ['WD', 'ওয়াইড', 'WD'],
   noBallLabel: ['No Ball', 'নো বল', 'No Ball'],
-  noBallSub: ['NB', 'নো বল', 'নো বল'],
+  noBallSub: ['NB', 'নো বল', 'NB'],
   byeLabel: ['Bye', 'বাই', 'Bye'],
-  byeSub: ['B', 'বাই', 'বাই'],
+  byeSub: ['B', 'বাই', 'B'],
   legByeLabel: ['Leg Bye', 'লেগ বাই', 'Leg Bye'],
-  legByeSub: ['LB', 'লেগ বাই', 'লেগ বাই'],
-  widePrompt: ['Wide + extra runs:', 'ওয়াইড + বাড়তি রান:', 'Wide + বাড়তি Runs:'],
-  noBallPrompt: ['No Ball + runs off bat:', 'নো বল + ব্যাট থেকে রান:', 'No Ball + ব্যাট থেকে Runs:'],
-  byePrompt: ['Select Bye runs:', 'বাই রান বেছে নিন:', 'Bye Runs বেছে নিন:'],
-  legByePrompt: ['Select Leg Bye runs:', 'লেগ বাই রান বেছে নিন:', 'Leg Bye Runs বেছে নিন:'],
-  wicketButton: ['WICKET · OUT', 'উইকেট · আউট', 'OUT · WICKET'],
+  legByeSub: ['LB', 'লেগ বাই', 'LB'],
+  widePrompt: ['Wide + extra runs:', 'ওয়াইড + বাড়তি রান:', 'Wide + extra runs:'],
+  noBallPrompt: ['No Ball + runs off bat:', 'নো বল + ব্যাট থেকে রান:', 'No Ball + runs off bat:'],
+  byePrompt: ['Select Bye runs:', 'বাই রান বেছে নিন:', 'Select Bye runs:'],
+  legByePrompt: ['Select Leg Bye runs:', 'লেগ বাই রান বেছে নিন:', 'Select Leg Bye runs:'],
+  wicketButton: ['WICKET · OUT', 'উইকেট · আউট', 'WICKET · OUT'],
 
-  wicketModalTitle: ['Record Wicket', 'উইকেট রেকর্ড', 'Wicket / Out রেকর্ড'],
+  wicketModalTitle: ['Record Wicket', 'উইকেট রেকর্ড', 'Record Wicket'],
   wicketModalSub: ['Select dismissal type and next batter', 'আউটের ধরন ও নতুন ব্যাটার বাছুন', 'Out-এর ধরন ও পরবর্তী Batter বাছুন'],
   dismissalTypeLabel: ['Dismissal Type', 'আউটের ধরন', 'Dismissal Type'],
-  whoIsOutLabel: ['Who is Out?', 'কে আউট হয়েছেন?', 'কে Out হয়েছেন?'],
-  runsBeforeOutLabel: ['Runs Completed Before Out', 'আউটের আগে নেওয়া রান', 'Out হওয়ার আগে নেওয়া Runs'],
+  whoIsOutLabel: ['Who is Out?', 'কে আউট হয়েছেন?', 'Who is Out?'],
+  runsBeforeOutLabel: ['Runs Completed Before Out', 'আউটের আগে নেওয়া রান', 'Runs Completed Before Out'],
   fielderOptionalLabel: ['Fielder / Keeper (Optional)', 'ফিল্ডার / কিপার (ঐচ্ছিক)', 'Fielder / Keeper (Optional)'],
-  selectOptional: ['Select (Optional)', 'নির্বাচন করুন (ঐচ্ছিক)', 'নির্বাচন করুন (Optional)'],
+  selectOptional: ['Select (Optional)', 'নির্বাচন করুন (ঐচ্ছিক)', 'Select (Optional)'],
   finalWicketNotice: [
     'Final wicket! Confirming ends the innings as All Out.',
     'শেষ উইকেট! নিশ্চিত করলে ইনিংস অল-আউট হবে।',
     'এটি শেষ Wicket! নিশ্চিত করলে ইনিংস All Out হবে।',
   ],
-  nextBatterLabel: ['Select Next Batter', 'পরবর্তী ব্যাটার বাছুন', 'Next Batter বেছে নিন'],
+  nextBatterLabel: ['Select Next Batter', 'পরবর্তী ব্যাটার বাছুন', 'Select Next Batter'],
   selectedLabel: ['Selected', 'নির্বাচিত', 'Selected'],
-  chooseLabel: ['Select', 'বাছুন', 'বাছুন'],
-  confirmWicket: ['Confirm Wicket', 'উইকেট নিশ্চিত করুন', 'Confirm Out'],
+  chooseLabel: ['Select', 'বাছুন', 'Select'],
+  confirmWicket: ['Confirm Wicket', 'উইকেট নিশ্চিত করুন', 'Confirm Wicket'],
   cancel: ['Cancel', 'বাতিল', 'Cancel'],
   save: ['Save', 'সেভ করুন', 'Save'],
-  nextBowlerTitle: ['Select Next Bowler', 'পরবর্তী ওভারের বোলার', 'পরের ওভারের Bowler বাছুন'],
+  nextBowlerTitle: ['Select Next Bowler', 'পরবর্তী ওভারের বোলার', 'Select Next Bowler'],
   changeBowlerTitle: ['Change Bowler', 'বোলার পরিবর্তন', 'Change Bowler'],
-  pickBowlerSub: ['Choose a bowler from', 'বোলার বাছুন:', 'স্কোয়াড থেকে Bowler বাছুন:'],
-  bowledLastOver: ['Bowled last over', 'আগের ওভার করেছেন', 'আগের Over করেছেন'],
+  pickBowlerSub: ['Choose a bowler from', 'বোলার বাছুন:', 'Choose a bowler from'],
+  bowledLastOver: ['Bowled last over', 'আগের ওভার করেছেন', 'Bowled last over'],
   opener1Label: ['Opener 1 (Striker)', 'ওপেনার ১ (স্ট্রাইকার)', 'Opener 1 (Striker)'],
   opener2Label: ['Opener 2 (Non-Striker)', 'ওপেনার ২ (নন-স্ট্রাইকার)', 'Opener 2 (Non-Striker)'],
   openingBowlerLabel: ['Opening Bowler', 'উদ্বোধনী বোলার', 'Opening Bowler'],
@@ -432,10 +511,10 @@ const RAW_DICTIONARY: Record<keyof Translations, [string, string, string]> = {
   startPlay: ['Start Innings', 'ইনিংস শুরু করুন', 'Start Innings'],
   newMatchTitle: ['Start New Match', 'নতুন ম্যাচ শুরু করুন', 'Start New Match'],
   newMatchSub: ['Set overs, batting team & openers', 'ওভার, দল ও ওপেনার নির্ধারণ করুন', 'Overs, Batting First দল ও Openers ঠিক করুন'],
-  matchTitleLabel: ['Match Title', 'ম্যাচের শিরোনাম', 'ম্যাচের নাম · Title'],
+  matchTitleLabel: ['Match Title', 'ম্যাচের শিরোনাম', 'Match Title'],
   oversCountLabel: ['Overs', 'ওভার সংখ্যা', 'Overs'],
-  playersPerSideLabel: ['Players Per Side', 'প্রতি দলে খেলোয়াড়', 'প্রতি দলে Players'],
-  playersUnit: ['Players', 'জন', 'জন'],
+  playersPerSideLabel: ['Players Per Side', 'প্রতি দলে খেলোয়াড়', 'Players Per Side'],
+  playersUnit: ['Players', 'জন', 'Players'],
   battingFirstLabel: ['Batting First', 'প্রথমে ব্যাটিং', 'Batting First'],
   startMatch: ['Start Match', 'ম্যাচ শুরু করুন', 'Start Match'],
 
@@ -452,10 +531,10 @@ const RAW_DICTIONARY: Record<keyof Translations, [string, string, string]> = {
   didNotBat: ['Did not bat', 'ব্যাট করেননি', 'Did not bat'],
   fowTitle: ['Fall of Wickets (FOW)', 'উইকেট পতন', 'Fall of Wickets (FOW)'],
   rpoTitle: ['Runs Per Over', 'ওভার প্রতি রান', 'Runs Per Over'],
-  rpoSub: ['Green = Runs · Red W = Wicket', 'সবুজ = রান · লাল W = উইকেট', 'সবুজ = Runs · লাল W = Wicket'],
-  overByOverTitle: ['Over-by-Over Log', 'ওভার-বাই-ওভার বিবরণ', 'Over-by-Over লগ'],
+  rpoSub: ['Green = Runs · Red W = Wicket', 'সবুজ = রান · লাল = উইকেট', 'Green = Runs · Red W = Wicket'],
+  overByOverTitle: ['Over-by-Over Log', 'ওভার-বাই-ওভার বিবরণ', 'Over-by-Over Log'],
   inProgressTag: ['(Live)', '(চলমান)', '(Live)'],
-  wicketsWord: ['wkts', 'উইকেট', 'Wkts'],
+  wicketsWord: ['wkts', 'উইকেট', 'wkts'],
 
   historyTitle: ['Saved Match History', 'সংরক্ষিত ম্যাচ ইতিহাস', 'Saved Match History'],
   historySub: [
@@ -463,21 +542,21 @@ const RAW_DICTIONARY: Record<keyof Translations, [string, string, string]> = {
     'আপনার অ্যাকাউন্টে সংরক্ষিত সব ম্যাচ ও স্কোরকার্ড',
     'আপনার Gmail অ্যাকাউন্টে সেভ থাকা সব ম্যাচ ও Scorecard',
   ],
-  noHistoryTitle: ['No Saved Matches Yet', 'কোনো সংরক্ষিত ম্যাচ নেই', 'কোনো Saved Match নেই'],
+  noHistoryTitle: ['No Saved Matches Yet', 'কোনো সংরক্ষিত ম্যাচ নেই', 'No Saved Matches Yet'],
   noHistorySub: [
     'Matches you play or complete are saved here automatically.',
     'আপনি যে ম্যাচগুলো খেলবেন তা এখানে স্বয়ংক্রিয়ভাবে সেভ থাকবে।',
     'খেলা প্রতিটি ম্যাচ এখানে স্থায়ীভাবে সেভ থাকবে।',
   ],
   activeBadge: ['LIVE', 'চলমান', 'LIVE'],
-  resumeMatch: ['Open Live', 'লাইভ খুলুন', 'Live খুলুন'],
+  resumeMatch: ['Open Live', 'লাইভ খুলুন', 'Open Live'],
   openScorecard: ['Scorecard', 'স্কোরকার্ড', 'Scorecard'],
   deleteMatch: ['Delete', 'মুছুন', 'Delete'],
   confirmDeleteMatch: ['Delete this match permanently?', 'ম্যাচটি স্থায়ীভাবে মুছে ফেলবেন?', 'ম্যাচটি স্থায়ীভাবে Delete করবেন?'],
   yesDelete: ['Yes, Delete', 'হ্যাঁ, মুছুন', 'Yes, Delete'],
-  no: ['No', 'না', 'না'],
+  no: ['No', 'না', 'No'],
 
-  squadsTitle: ['Teams & Players', 'দল ও খেলোয়াড় তালিকা', 'দল ও খেলোয়াড় · Squads'],
+  squadsTitle: ['Teams & Players', 'দল ও খেলোয়াড় তালিকা', 'Teams & Players'],
   squadsSub: [
     'Manage players with photo, age, role & career stats',
     'ছবি, বয়স, ভূমিকা ও ক্যারিয়ার পরিসংখ্যানসহ দল সাজান',
@@ -485,7 +564,7 @@ const RAW_DICTIONARY: Record<keyof Translations, [string, string, string]> = {
   ],
   addPlayer: ['Add Player', 'নতুন খেলোয়াড়', 'Add Player'],
   editTeamName: ['Edit Team', 'দলের নাম এডিট', 'Edit Team'],
-  teamFullName: ['Team Full Name', 'দলের পূর্ণ নাম', 'দলের পূর্ণ নাম'],
+  teamFullName: ['Team Full Name', 'দলের পূর্ণ নাম', 'Team Full Name'],
   teamShortCode: ['Short Code', 'শর্ট কোড', 'Short Code'],
   selectedTeamLabel: ['Selected Team', 'নির্বাচিত দল', 'Selected Team'],
   confirmDeletePlayer: ['Remove player from squad?', 'খেলোয়াড়কে মুছে ফেলবেন?', 'খেলোয়াড়কে Delete করবেন?'],
@@ -499,8 +578,8 @@ const RAW_DICTIONARY: Record<keyof Translations, [string, string, string]> = {
   addPlayerTitle: ['Add New Player', 'নতুন খেলোয়াড় যোগ করুন', 'Add New Player'],
   uploadPhoto: ['Upload Photo', 'ছবি আপলোড', 'Upload Photo'],
   removePhoto: ['Remove', 'সরান', 'Remove'],
-  photoUrlPlaceholder: ['Or paste photo URL (optional)', 'অথবা ছবির URL দিন (ঐচ্ছিক)', 'অথবা Photo URL দিন (Optional)'],
-  playerNameLabel: ['Player Name', 'খেলোয়াড়ের নাম', 'খেলোয়াড়ের নাম · Name'],
+  photoUrlPlaceholder: ['Or paste photo URL (optional)', 'অথবা ছবির লিংক দিন (ঐচ্ছিক)', 'Or paste photo URL (optional)'],
+  playerNameLabel: ['Player Name', 'খেলোয়াড়ের নাম', 'Player Name'],
   jerseyLabel: ['Jersey #', 'জার্সি নম্বর', 'Jersey #'],
   roleLabel: ['Role', 'ভূমিকা', 'Role'],
   batStyleLabel: ['Batting Style', 'ব্যাটিং ধরন', 'Batting Style'],
@@ -520,13 +599,13 @@ const RAW_DICTIONARY: Record<keyof Translations, [string, string, string]> = {
     '6, 8, 10, 12, 14, 16, 20 preset অথবা Custom দিয়ে যেকোনো ওভার (1–50) দিন।',
   ],
   maxWicketsSuffix: ['max wickets', 'সর্বোচ্চ উইকেট', 'Max Wickets'],
-  wideExtraTitle: ['1 Extra Run on Wide', 'ওয়াইডে ১ অতিরিক্ত রান', 'Wide-এ অতিরিক্ত 1 Run'],
+  wideExtraTitle: ['1 Extra Run on Wide', 'ওয়াইডে ১ অতিরিক্ত রান', '1 Extra Run on Wide'],
   wideExtraDesc: [
     'Adds +1 run to team & bowler on Wide',
     'প্রতিটি ওয়াইডে দল ও বোলারের খাতায় ১ রান যোগ হবে',
     'প্রতিটি Wide বলে দল ও বোলারের স্কোরে +1 Run যোগ হবে',
   ],
-  nbExtraTitle: ['1 Extra Run on No Ball', 'নো বলে ১ অতিরিক্ত রান', 'No Ball-এ অতিরিক্ত 1 Run'],
+  nbExtraTitle: ['1 Extra Run on No Ball', 'নো বলে ১ অতিরিক্ত রান', '1 Extra Run on No Ball'],
   nbExtraDesc: [
     'Adds +1 penalty run on No Ball',
     'প্রতিটি নো বলে ১ রান পেনাল্টি যোগ হবে',
@@ -539,10 +618,10 @@ const RAW_DICTIONARY: Record<keyof Translations, [string, string, string]> = {
     'বিজোড় Runs ও প্রতি 6 balls পর Strike অটো বদল হবে',
   ],
   backupSectionTitle: ['Match Controls & JSON Backup', 'ম্যাচ নিয়ন্ত্রণ ও ব্যাকআপ', 'Match Controls & JSON Backup'],
-  exportJson: ['Export JSON Backup', 'ব্যাকআপ ডাউনলোড (JSON)', 'Export JSON Backup'],
-  importJson: ['Import JSON Backup', 'ব্যাকআপ রিস্টোর (JSON)', 'Import JSON Backup'],
+  exportJson: ['Export JSON Backup', 'ব্যাকআপ ডাউনলোড', 'Export JSON Backup'],
+  importJson: ['Import JSON Backup', 'ব্যাকআপ রিস্টোর', 'Import JSON Backup'],
   importSuccess: ['Backup restored successfully.', 'ব্যাকআপ সফলভাবে রিস্টোর হয়েছে।', 'Backup সফলভাবে রিস্টোর হয়েছে।'],
-  importError: ['Invalid backup JSON file.', 'সঠিক ব্যাকআপ JSON ফাইল নয়।', 'সঠিক JSON Backup ফাইল নয়।'],
+  importError: ['Invalid backup JSON file.', 'সঠিক ব্যাকআপ ফাইল নয়।', 'সঠিক JSON Backup ফাইল নয়।'],
   resetDemo: ['Reset Demo Match', 'ডেমো রিসেট', 'Reset Demo Data'],
   resetDemoConfirm: ['Restore default demo match?', 'ডেমো ম্যাচ ফিরিয়ে আনবেন?', 'Demo Match ফিরিয়ে আনবেন?'],
   yesReset: ['Yes, Reset', 'হ্যাঁ, রিসেট', 'Yes, Reset'],
@@ -612,20 +691,20 @@ const RAW_DICTIONARY: Record<keyof Translations, [string, string, string]> = {
     'কল করা দল বেছে হেড বা টেইল দিন এবং কয়েন টস করুন',
     'Calling Team বেছে Heads/Tails সিলেক্ট করে Coin Flip করুন',
   ],
-  whoCallsToss: ['Which team calls the toss?', 'কোন দল টস কল করবে?', 'কোন দল Toss কল করবে?'],
-  chooseCallLabel: ['Choose Heads or Tails', 'হেড না টেইল?', 'Heads না Tails?'],
+  whoCallsToss: ['Which team calls the toss?', 'কোন দল টস কল করবে?', 'Which team calls the toss?'],
+  chooseCallLabel: ['Choose Heads or Tails', 'হেড না টেইল?', 'Choose Heads or Tails'],
   headsLabel: ['HEADS', 'হেড', 'HEADS'],
   tailsLabel: ['TAILS', 'টেইল', 'TAILS'],
   flipCoinBtn: ['Flip Coin', 'টস করুন', 'Flip Coin'],
   flippingLabel: ['Flipping...', 'কয়েন ঘুরছে...', 'Flipping...'],
   tossWinnerLabel: ['Toss Winner', 'টস জয়ী', 'Toss Winner'],
-  chooseDecisionLabel: ['Choose Bat or Bowl', 'ব্যাট নাকি বল?', 'Bat নাকি Bowl?'],
+  chooseDecisionLabel: ['Choose Bat or Bowl', 'ব্যাট নাকি বল?', 'Choose Bat or Bowl'],
   batChoice: ['BAT', 'ব্যাটিং', 'BAT'],
   bowlChoice: ['BOWL', 'বোলিং', 'BOWL'],
   reflipBtn: ['Re-flip', 'আবার টস', 'Re-flip'],
   skipTossBtn: ['Skip Toss', 'টস বাদ দিন', 'Skip Toss'],
-  tossWonBat: ['won the toss & chose to Bat', 'টস জিতে ব্যাটিং নিয়েছে', 'Toss জিতে Bat নিয়েছে'],
-  tossWonBowl: ['won the toss & chose to Bowl', 'টস জিতে বোলিং নিয়েছে', 'Toss জিতে Bowl নিয়েছে'],
+  tossWonBat: ['won the toss & chose to Bat', 'টস জিতে ব্যাটিং নিয়েছে', 'won the toss & chose to Bat'],
+  tossWonBowl: ['won the toss & chose to Bowl', 'টস জিতে বোলিং নিয়েছে', 'won the toss & chose to Bowl'],
   overallTab: ['Overall / Period', 'সামগ্রিক / সময়কাল', 'Overall / Period'],
   allTimeLabel: ['All-Time', 'সর্বকালের', 'All-Time'],
   yearlyLabel: ['Yearly', 'বাৎসরিক', 'Yearly'],
@@ -676,12 +755,12 @@ const RAW_DICTIONARY: Record<keyof Translations, [string, string, string]> = {
   tryRedirectSignIn: [
     'Try Redirect Sign-In',
     'রিডাইরেক্ট দিয়ে সাইন ইন',
-    'Redirect দিয়ে Sign In',
+    'Try Redirect Sign-In',
   ],
   stayGuestBtn: [
     'Continue in Guest Mode',
     'গেস্ট মোডে চালিয়ে যান',
-    'Guest Mode-এ থাকুন',
+    'Continue in Guest Mode',
   ],
   copyDomainBtn: ['Copy Domain', 'ডোমেইন কপি', 'Copy Domain'],
   domainCopiedLabel: ['Copied!', 'কপি হয়েছে!', 'Copied!'],
@@ -730,7 +809,7 @@ const RAW_DICTIONARY: Record<keyof Translations, [string, string, string]> = {
     'গুগল সাইন ইন সমস্যা',
     'Google Sign-In Issue',
   ],
-  authProjectLabel: ['Firebase Project', 'Firebase প্রজেক্ট', 'Firebase Project'],
+  authProjectLabel: ['Firebase Project', 'ফায়ারবেস প্রজেক্ট', 'Firebase Project'],
   authDomainLabel: ['Domain to add', 'যোগ করার ডোমেইন', 'Domain to add'],
   authSafeOfflineNote: [
     'Guest Local Mode is active — matches, teams, players & career stats stay safe on this device.',
@@ -743,6 +822,221 @@ const RAW_DICTIONARY: Record<keyof Translations, [string, string, string]> = {
     'আপনার device-এর যেকোনো Google account select করে Sign in করুন।',
   ],
   authErrorDismiss: ['Dismiss', 'বন্ধ করুন', 'Dismiss'],
+  endMatchBtn: ['End Match', 'ম্যাচ শেষ করুন', 'End Match'],
+  endMatchModalTitle: [
+    'End or Abandon Match',
+    'ম্যাচ শেষ বা পরিত্যক্ত করুন',
+    'End or Abandon Match',
+  ],
+  endMatchModalSub: [
+    'Choose how to stop this match. It will be saved to History and your squads and other matches stay safe.',
+    'ম্যাচটি কীভাবে বন্ধ করবেন বেছে নিন। এটি ইতিহাসে সেভ থাকবে এবং আপনার দল ও অন্যান্য ম্যাচ নিরাপদ থাকবে।',
+    'Match কীভাবে stop করবেন choose করুন। এটি History-তে save থাকবে এবং Squads ও অন্য Match safe থাকবে।',
+  ],
+  endAndDeclareResult: [
+    'End & declare result',
+    'ম্যাচ শেষ ও ফলাফল ঘোষণা',
+    'End & declare result',
+  ],
+  endAndDeclareSub: [
+    'Finishes the match now and saves the declared result to History.',
+    'এখনই ম্যাচ শেষ করে ঘোষিত ফলাফল ইতিহাসে সেভ করুন।',
+    'এখনই Match finish করে result History-তে save করুন।',
+  ],
+  abandonMatchBtn: [
+    'Abandon match (No Result)',
+    'ম্যাচ পরিত্যক্ত (কোনো ফলাফল নেই)',
+    'Abandon match (No Result)',
+  ],
+  abandonMatchSub: [
+    'Cancels the match and saves it to History as No Result with the current score.',
+    'ম্যাচটি বাতিল করে বর্তমান স্কোরসহ কোনো ফলাফল নেই হিসেবে ইতিহাসে সেভ করুন।',
+    'Match cancel করে current score-সহ No Result হিসেবে History-তে save করুন।',
+  ],
+  endMatchNoResultHint: [
+    '2nd innings has not started yet, so no winner can be declared.',
+    '২য় ইনিংস এখনো শুরু হয়নি, তাই বিজয়ী ঘোষণা করা যাবে না।',
+    '2nd Innings শুরু হয়নি, তাই winner declare করা যাবে না।',
+  ],
+  freeHitTitle: [
+    'Free Hit on No Ball',
+    'নো বলে ফ্রি হিট',
+    'Free Hit on No Ball',
+  ],
+  freeHitDesc: [
+    'Next ball after a No Ball is a Free Hit',
+    'নো বলের পরের বলটি ফ্রি হিট হবে (ওয়াইড বা নো বলে বহাল থাকবে)',
+    'No Ball-এর পরের বলটি Free Hit হবে (Wide বা NB-তে active থাকবে)',
+  ],
+  freeHitBadge: ['FREE HIT', 'ফ্রি হিট', 'FREE HIT'],
+  endInningsBtn: ['End Innings', 'ইনিংস শেষ করুন', 'End Innings'],
+  endInningsModalTitle: [
+    'End Current Innings?',
+    'বর্তমান ইনিংস শেষ করবেন?',
+    'End Current Innings?',
+  ],
+  endInningsModalSub1: [
+    'This innings will end now at the current score, move to the innings break, and set the target to current score + 1. Squads and saved matches stay safe.',
+    'বর্তমান স্কোরেই ১ম ইনিংস শেষ হয়ে ইনিংস বিরতিতে যাবে এবং লক্ষ্য হবে বর্তমান স্কোর + ১। আপনার দল ও সেভ করা ম্যাচ নিরাপদ থাকবে।',
+    'Current score-এ 1st Innings শেষ হয়ে Innings Break-এ যাবে এবং Target হবে score + 1। Squads ও saved match safe থাকবে।',
+  ],
+  endInningsModalSub2: [
+    'This 2nd innings will end now at the current score, finalize the match result against the target, and save it to History.',
+    'বর্তমান স্কোরেই ২য় ইনিংস শেষ হয়ে লক্ষ্য অনুযায়ী ফলাফল ঘোষণা হবে এবং ইতিহাসে সেভ থাকবে।',
+    'Current score-এ 2nd Innings শেষ হয়ে Target অনুযায়ী result declare হবে এবং History-তে save থাকবে।',
+  ],
+  endInningsConfirmBtn: [
+    'Confirm End Innings',
+    'ইনিংস শেষ নিশ্চিত করুন',
+    'Confirm End Innings',
+  ],
+  selectDismissalPrompt: [
+    'Please select a dismissal type to continue.',
+    'চালিয়ে যেতে আউটের ধরন বেছে নিন।',
+    'Continue করতে Dismissal type select করুন।',
+  ],
+  historyLiveSection: ['Live', 'লাইভ', 'Live'],
+  historyCompletedSection: ['Completed', 'সমাপ্ত', 'Completed'],
+  historySearchPlaceholder: [
+    'Search by team name...',
+    'দলের নাম দিয়ে খুঁজুন...',
+    'Search by team name...',
+  ],
+  filterAllMatches: ['All matches', 'সব ম্যাচ', 'All matches'],
+  filterDecided: ['Decided', 'ফলাফল হয়েছে', 'Decided'],
+  filterNoResult: ['No Result', 'ফলাফল নেই', 'No Result'],
+  noMatchesFoundTitle: [
+    'No matches match your search or filter.',
+    'আপনার খোঁজা বা ফিল্টারে কোনো ম্যাচ পাওয়া যায়নি।',
+    'আপনার search বা filter-এ কোনো match পাওয়া যায়নি।',
+  ],
+  clearFiltersBtn: ['Clear filters', 'ফিল্টার সরান', 'Clear filters'],
+  squadSearchPlaceholder: [
+    'Search player by name...',
+    'নাম দিয়ে খেলোয়াড় খুঁজুন...',
+    'Search player by name...',
+  ],
+  clearSearchLabel: ['Clear', 'মুছুন', 'Clear'],
+  shareLiveBtn: ['Share', 'শেয়ার', 'Share'],
+  shareLiveModalTitle: [
+    'Share Live Score',
+    'লাইভ স্কোর শেয়ার করুন',
+    'Share Live Score',
+  ],
+  shareLiveModalSub: [
+    'Friends can follow the match in any browser — no app install needed.',
+    'বন্ধুরা কোনো অ্যাপ ইনস্টল ছাড়াই ব্রাউজারে লাইভ স্কোর দেখতে পারবে।',
+    'বন্ধুরা কোনো app install ছাড়াই browser-এ live score দেখতে পারবে।',
+  ],
+  shareOnWhatsApp: [
+    'Share on WhatsApp',
+    'হোয়াটসঅ্যাপে শেয়ার করুন',
+    'Share on WhatsApp',
+  ],
+  copyLinkBtn: ['Copy Link', 'লিংক কপি করুন', 'Copy Link'],
+  linkCopiedLabel: ['Link Copied!', 'লিংক কপি হয়েছে!', 'Link Copied!'],
+  shareLiveActiveNote: [
+    'Live cloud sync is active — this link updates automatically as you score.',
+    'লাইভ ক্লাউড সিঙ্ক চালু আছে — প্রতিটি বলের সাথে এই লিংক নিজে থেকে আপডেট হবে।',
+    'Live cloud sync active — আপনি score করলে link নিজে থেকেই update হবে।',
+  ],
+  shareLiveSignInNote: [
+    'Sign in with Gmail to publish a live-updating link. Sharing now sends a snapshot link.',
+    'লাইভ আপডেটিং লিংক চালু রাখতে জিমেইল দিয়ে সাইন ইন করুন। এখন শেয়ার করলে স্কোরের সারাংশ যাবে।',
+    'Live-updating link চালু করতে Gmail দিয়ে Sign in করুন। এখন share করলে score snapshot যাবে।',
+  ],
+  sharePublishingLabel: ['Preparing...', 'প্রস্তুত হচ্ছে...', 'Preparing...'],
+  viewerReadOnlyBadge: ['READ-ONLY', 'শুধু দেখুন', 'READ-ONLY'],
+  viewerUpdatingLabel: [
+    'Live updates active',
+    'লাইভ আপডেট চালু আছে',
+    'Live updates active',
+  ],
+  viewerLastUpdated: ['Updated', 'আপডেট', 'Updated'],
+  viewerLoadingLabel: [
+    'Loading live score...',
+    'লাইভ স্কোর লোড হচ্ছে...',
+    'Loading live score...',
+  ],
+  viewerNotFoundTitle: [
+    'Live Match Not Found',
+    'লাইভ ম্যাচটি পাওয়া যায়নি',
+    'Live Match Not Found',
+  ],
+  viewerNotFoundSub: [
+    'This shared link may be expired, deleted, or not yet published by the scorer.',
+    'এই শেয়ার লিংকটি মেয়াদোত্তীর্ণ, মুছে ফেলা হয়েছে, অথবা এখনো প্রকাশ করা হয়নি।',
+    'এই share linkটি delete হয়ে গেছে অথবা scorer এখনো publish করেননি।',
+  ],
+  viewerErrorLabel: [
+    'Unable to load live score right now. Please check your internet connection.',
+    'এই মুহূর্তে লাইভ স্কোর লোড করা যাচ্ছে না। ইন্টারনেট সংযোগ পরীক্ষা করুন।',
+    'এখন live score load করা যাচ্ছে না। Internet connection check করুন।',
+  ],
+  viewerOtherTeamMatchHint: [
+    'No matches here. Try the other team tab.',
+    'এই দলে পাওয়া যায়নি। অন্য দলের ট্যাবে দেখুন।',
+    'এই team-এ নেই। অন্য team tab check করুন।',
+  ],
+  commentaryTitle: ['Commentary', 'ধারাবিবরণী', 'Commentary'],
+  commentarySub: [
+    'Auto-generated ball-by-ball timeline',
+    'প্রতিটি বলের স্বয়ংক্রিয় ধারাবিবরণী',
+    'Auto-generated ball-by-ball timeline',
+  ],
+  commentaryEmpty: [
+    'No deliveries bowled yet in this innings.',
+    'এই ইনিংসে এখনো কোনো বল করা হয়নি।',
+    'এই innings-এ এখনো কোনো ball হয়নি।',
+  ],
+  commentaryToWord: ['to', '→', 'to'],
+  commentaryDotBall: ['Dot ball', 'ডট বল', 'Dot ball'],
+  commentarySingle: ['1 run', '১ রান', '1 run'],
+  commentaryRuns: ['runs', 'রান', 'runs'],
+  commentaryFour: ['FOUR', 'চার', 'FOUR'],
+  commentarySix: ['SIX', 'ছয়', 'SIX'],
+  commentaryWicket: ['WICKET', 'উইকেট', 'WICKET'],
+  commentaryWide: ['Wide', 'ওয়াইড', 'Wide'],
+  commentaryNoBall: ['No Ball', 'নো বল', 'No Ball'],
+  commentaryBye: ['Bye', 'বাই', 'Bye'],
+  commentaryLegBye: ['Leg Bye', 'লেগ বাই', 'Leg Bye'],
+  commentaryFreeHitTag: ['FREE HIT', 'ফ্রি হিট', 'FREE HIT'],
+  commentaryOutWord: ['Out', 'আউট', 'Out'],
+  commentaryNewestFirst: ['Newest', 'সর্বশেষ আগে', 'Newest'],
+  commentaryMatchOrder: ['Match order', 'শুরু থেকে', 'Match order'],
+  chartsSectionTitle: ['Charts', 'চার্ট ও বিশ্লেষণ', 'Charts'],
+  chartsEmptyState: [
+    'Charts will appear once overs are bowled.',
+    'বল করা হলে চার্ট এখানে দেখা যাবে।',
+    'Over শুরু হলে charts এখানে দেখা যাবে।',
+  ],
+  manhattanTitle: ['Manhattan Chart', 'ম্যানহাটান চার্ট', 'Manhattan Chart'],
+  manhattanSub: [
+    'Runs per over by innings · W marks wickets',
+    'প্রতি ওভারে রান · লাল W হলো উইকেট',
+    'Runs per over · W marks wickets',
+  ],
+  wormTitle: ['Worm Chart', 'ওয়ার্ম চার্ট', 'Worm Chart'],
+  wormSub: [
+    'Cumulative runs over by over (chase comparison)',
+    'ওভার অনুযায়ী মোট রানের তুলনা',
+    'Cumulative runs over by over',
+  ],
+  chartOverAxis: ['Over', 'ওভার', 'Over'],
+  chartRunsAxis: ['Runs', 'রান', 'Runs'],
+  careerOverviewTitle: [
+    'Career Stats (All Saved Matches)',
+    'ক্যারিয়ার পরিসংখ্যান (সব সংরক্ষিত ম্যাচ)',
+    'Career Stats',
+  ],
+  inningsBattedLabel: ['Innings Batted', 'ব্যাটিং ইনিংস', 'Innings Batted'],
+  totalRunsLabel: ['Total Runs', 'মোট রান', 'Total Runs'],
+  ballsFacedLabel: ['Balls Faced', 'মোট বল', 'Balls Faced'],
+  foursLabel: ['4s', 'চার', '4s'],
+  sixesLabel: ['6s', 'ছয়', '6s'],
+  mvpTitle: ['Player of the Match (MVP)', 'ম্যাচ সেরা (MVP)', 'Player of the Match (MVP)'],
+  mvpShortLabel: ['MVP', 'ম্যাচ সেরা', 'MVP'],
+  mvpPointsLabel: ['pts', 'পয়েন্ট', 'pts'],
 };
 
 const BANGLA_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];

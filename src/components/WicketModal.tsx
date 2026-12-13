@@ -61,7 +61,7 @@ export function WicketModal({ match, t, onClose, onConfirm }: WicketModalProps) 
     match.rules.playersPerSide
   );
 
-  const [dismissalType, setDismissalType] = useState<DismissalType>('Caught');
+  const [dismissalType, setDismissalType] = useState<DismissalType | null>(null);
   const [dismissedSide, setDismissedSide] = useState<'striker' | 'nonStriker'>(
     'striker'
   );
@@ -76,7 +76,8 @@ export function WicketModal({ match, t, onClose, onConfirm }: WicketModalProps) 
     dismissalType === 'Stumped' ||
     dismissalType === 'Run Out';
 
-  const canConfirm = isFinalWicket || Boolean(nextBatterId);
+  const canConfirm =
+    dismissalType !== null && (isFinalWicket || Boolean(nextBatterId));
 
   return (
     <div
@@ -142,6 +143,11 @@ export function WicketModal({ match, t, onClose, onConfirm }: WicketModalProps) 
                 );
               })}
             </div>
+            {!dismissalType && (
+              <p className="mt-2 text-[11px] font-medium text-amber-300 bn-text">
+                {t.selectDismissalPrompt}
+              </p>
+            )}
           </div>
 
           {dismissalType === 'Run Out' && (
@@ -291,15 +297,16 @@ export function WicketModal({ match, t, onClose, onConfirm }: WicketModalProps) 
             <button
               type="button"
               disabled={!canConfirm}
-              onClick={() =>
+              onClick={() => {
+                if (!dismissalType) return;
                 onConfirm({
                   dismissalType,
                   dismissedSide,
                   fielderId: fielderId || undefined,
                   runsOffBat: dismissalType === 'Run Out' ? runsOffBat : 0,
                   nextBatterId: isFinalWicket ? undefined : nextBatterId,
-                })
-              }
+                });
+              }}
               className="flex-[2] min-h-[48px] rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-40 text-sm font-bold text-white cursor-pointer"
             >
               {t.confirmWicket}

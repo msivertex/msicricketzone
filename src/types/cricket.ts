@@ -55,6 +55,7 @@ export interface MatchRules {
   wideExtraRun: boolean;
   noBallExtraRun: boolean;
   autoRotateStrike: boolean;
+  freeHitOnNoBall?: boolean;
 }
 
 export interface DeliveryEvent {
@@ -74,6 +75,7 @@ export interface DeliveryEvent {
   dismissalType?: DismissalType;
   dismissedPlayerId?: string;
   fielderId?: string;
+  isFreeHit?: boolean;
   label: string;
 }
 
@@ -141,8 +143,9 @@ export interface InningsState {
   currentOverDeliveries: DeliveryEvent[];
   completedOvers: OverSummary[];
   needsNextBowler: boolean;
+  isFreeHit?: boolean;
   isCompleted: boolean;
-  endReason?: 'all_out' | 'overs_completed' | 'target_chased';
+  endReason?: 'all_out' | 'overs_completed' | 'target_chased' | 'ended_early' | 'abandoned';
 }
 
 export type MatchStatus = 'live' | 'innings_break' | 'completed';

@@ -453,6 +453,49 @@ export function PlayerProfileModal({
             ))}
           </div>
 
+          {/* Complete Career Stats Grid */}
+          <div className="rounded-xl bg-[#101916] border border-white/10 p-3 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-bold uppercase tracking-wide text-emerald-300">
+                {t.careerOverviewTitle}
+              </span>
+              <span className="text-[10px] font-mono-num text-slate-400">
+                {viewMode === 'overall' ? currentPeriodLabel : t.allTimeLabel}
+              </span>
+            </div>
+            <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 text-xs">
+              {[
+                { label: t.matchesLabel, value: String(totals.matches) },
+                { label: t.inningsBattedLabel, value: String(totals.inningsBatted) },
+                { label: t.totalRunsLabel, value: String(totals.runs), highlight: 'text-emerald-300' },
+                { label: t.highestLabel, value: highScore },
+                { label: t.battingAvgLabel, value: batAvg },
+                { label: t.ballsFacedLabel, value: String(totals.balls) },
+                { label: t.foursLabel, value: String(totals.fours) },
+                { label: t.sixesLabel, value: String(totals.sixes) },
+                { label: t.wicketsLabel, value: String(totals.wickets), highlight: 'text-amber-300' },
+                { label: t.bestBowlingLabel, value: bestBowl },
+                { label: t.catchesLabel, value: String(totals.catches), highlight: 'text-sky-300' },
+              ].map((item) => (
+                <div
+                  key={item.label}
+                  className="rounded-lg bg-[#0b120f] border border-white/5 px-2.5 py-2 min-w-0"
+                >
+                  <div className="text-[10px] text-slate-400 truncate">
+                    {item.label}
+                  </div>
+                  <div
+                    className={`font-mono-num text-sm font-bold tabular-nums mt-0.5 ${
+                      item.highlight ?? 'text-white'
+                    }`}
+                  >
+                    {item.value}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
           {/* PDF Export Action Strip */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <button

@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   ClipboardList,
   CloudOff,
+  Flag,
   History,
   LogIn,
   Plus,
@@ -21,12 +22,16 @@ import { ActivePlayersPanel } from './components/ActivePlayersPanel';
 import { BowlerSelectorModal } from './components/BowlerSelectorModal';
 import { BrandWordmark } from './components/BrandWordmark';
 import { BroadcastScoreboard } from './components/BroadcastScoreboard';
+import { EndInningsModal } from './components/EndInningsModal';
+import { EndMatchModal } from './components/EndMatchModal';
+import { LiveViewerPage } from './components/LiveViewerPage';
 import { MatchHistoryTab } from './components/MatchHistoryTab';
 import { MatchSetupTab } from './components/MatchSetupTab';
 import { NewMatchModal } from './components/NewMatchModal';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { ScorecardTab } from './components/ScorecardTab';
 import { ScoringConsole } from './components/ScoringConsole';
+import { ShareLiveModal } from './components/ShareLiveModal';
 import { SquadDirectoryTab } from './components/SquadDirectoryTab';
 import { StartInningsModal } from './components/StartInningsModal';
 import { WicketModal } from './components/WicketModal';
@@ -62,6 +67,13 @@ import {
   updateUserPreferences,
 } from './services/cloudSyncService';
 import {
+  buildLiveShareMessage,
+  buildLiveShareUrl,
+  getOrCreateShareId,
+  getStoredShareId,
+  publishLiveShareSnapshot,
+} from './services/liveShareService';
+import {
   MatchRules,
   MatchSnapshot,
   MatchState,
@@ -71,10 +83,13 @@ import {
   Team,
 } from './types/cricket';
 import {
+  abandonMatch,
   applyDelivery,
   cloneMatchSnapshot,
   collectPlayerPool,
   createInitialInnings,
+  endCurrentInningsManually,
+  endMatchWithResult,
   getTeamById,
   setCurrentBowler,
   startSecondInnings,
@@ -106,6 +121,23 @@ function buildInitialGuestWorkspace(): AccountWorkspaceData {
 }
 
 export default function App() {
+  const [liveShareParam] = useState<string | null>(() => {
+    try {
+      const val = new URLSearchParams(window.location.search).get('live');
+      return val && /^[a-zA-Z0-9_-]{4,128}$/.test(val) ? val : null;
+    } catch {
+      return null;
+    }
+  });
+
+  if (liveShareParam) {
+    return <LiveViewerPage shareId={liveShareParam} />;
+  }
+
+  return <ScorerApp />;
+}
+
+function ScorerApp() {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
@@ -125,9 +157,18 @@ export default function App() {
   >(null);
   const [secondInningsModalOpen, setSecondInningsModalOpen] = useState(false);
   const [newMatchModalOpen, setNewMatchModalOpen] = useState(false);
+  const [endInningsModalOpen, setEndInningsModalOpen] = useState(false);
+  const [endMatchModalOpen, setEndMatchModalOpen] = useState(false);
   const [accountModalOpen, setAccountModalOpen] = useState(false);
+  const [sharingLive, setSharingLive] = useState(false);
+  const [shareModalData, setShareModalData] = useState<{
+    url: string;
+    message: string;
+    isLiveSynced: boolean;
+  } | null>(null);
 
   const cloudSaveTimerRef = useRef<number | null>(null);
+  const liveShareTimerRef = useRef<number | null>(null);
   const skipNextCloudSaveRef = useRef(false);
   const prevUidRef = useRef<string | null>(null);
   const workspaceRef = useRef<AccountWorkspaceData>(workspace);
@@ -170,6 +211,30 @@ export default function App() {
     return () => {
       if (cloudSaveTimerRef.current) {
         window.clearTimeout(cloudSaveTimerRef.current);
+      }
+    };
+  }, [match, user, authReady]);
+
+  // Keep already-shared live links updated in real time while scorer is signed in
+  useEffect(() => {
+    if (!authReady || !user) return;
+    const shareId = getStoredShareId(match.id);
+    if (!shareId) return;
+
+    if (liveShareTimerRef.current) {
+      window.clearTimeout(liveShareTimerRef.current);
+    }
+
+    liveShareTimerRef.current = window.setTimeout(() => {
+      if (!navigator.onLine) return;
+      publishLiveShareSnapshot(user.uid, shareId, match).catch(() => {
+        // non-blocking background live-link update
+      });
+    }, 800);
+
+    return () => {
+      if (liveShareTimerRef.current) {
+        window.clearTimeout(liveShareTimerRef.current);
       }
     };
   }, [match, user, authReady]);
@@ -413,6 +478,58 @@ export default function App() {
     }
   }, [user, match]);
 
+  const handleShareLive = useCallback(async () => {
+    setSharingLive(true);
+    let isLiveSynced = false;
+    let shareUrl = `${window.location.origin}${window.location.pathname}`;
+
+    try {
+      if (user && navigator.onLine) {
+        const shareId = getOrCreateShareId(match.id);
+        shareUrl = buildLiveShareUrl(shareId);
+        try {
+          await publishLiveShareSnapshot(user.uid, shareId, match);
+          isLiveSynced = true;
+        } catch {
+          isLiveSynced = false;
+        }
+      }
+
+      const shareMessage = buildLiveShareMessage(
+        match,
+        isLiveSynced ? shareUrl : undefined
+      );
+      const effectiveUrl = isLiveSynced ? shareUrl : `${window.location.origin}${window.location.pathname}`;
+
+      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+        try {
+          await navigator.share({
+            title: match.title,
+            text: shareMessage,
+            url: effectiveUrl,
+          });
+          return;
+        } catch (err) {
+          const name = (err as { name?: string })?.name;
+          if (name === 'AbortError') {
+            return;
+          }
+          // Fall through to modal fallback if share sheet rejected/unavailable
+        }
+      }
+
+      setShareModalData({
+        url: effectiveUrl,
+        message: isLiveSynced
+          ? shareMessage
+          : buildLiveShareMessage(match, effectiveUrl),
+        isLiveSynced,
+      });
+    } finally {
+      setSharingLive(false);
+    }
+  }, [user, match]);
+
   const handleChangeLanguage = (lang: AppLanguage) => {
     setWorkspace((prev) => ({ ...prev, language: lang }));
     if (user) {
@@ -503,6 +620,45 @@ export default function App() {
     );
     setSecondInningsModalOpen(false);
     setActiveTab('live');
+  };
+
+  const handleEndCurrentInnings = () => {
+    commitWithUndo((m) => endCurrentInningsManually(m));
+    setEndInningsModalOpen(false);
+    setBowlerModalMode(null);
+    setWicketModalOpen(false);
+  };
+
+  const handleEndMatchWithResult = () => {
+    setWorkspace((prev) => {
+      const finished = endMatchWithResult(prev.match);
+      if (finished === prev.match) return prev;
+      return {
+        ...prev,
+        match: finished,
+        undoStack: [],
+        matchHistory: upsertMatchInHistory(prev.matchHistory, finished),
+      };
+    });
+    setEndMatchModalOpen(false);
+    setBowlerModalMode(null);
+    setWicketModalOpen(false);
+  };
+
+  const handleAbandonMatch = () => {
+    setWorkspace((prev) => {
+      const abandoned = abandonMatch(prev.match);
+      if (abandoned === prev.match) return prev;
+      return {
+        ...prev,
+        match: abandoned,
+        undoStack: [],
+        matchHistory: upsertMatchInHistory(prev.matchHistory, abandoned),
+      };
+    });
+    setEndMatchModalOpen(false);
+    setBowlerModalMode(null);
+    setWicketModalOpen(false);
   };
 
   const handleUpdateTeam = (
@@ -902,9 +1058,9 @@ export default function App() {
       </header>
 
       {/* Main Responsive Workspace */}
-      <main className="max-w-[1400px] mx-auto px-3 sm:px-6 pt-3.5 sm:pt-5">
+      <main className="max-w-[1400px] mx-auto px-2 sm:px-6 pt-1.5 sm:pt-5">
         {authError && !accountModalOpen && activeTab !== 'setup' && (
-          <div className="mb-4">
+          <div className="mb-3">
             <AuthErrorNotice
               error={authError}
               authBusy={authBusy}
@@ -916,32 +1072,30 @@ export default function App() {
           </div>
         )}
         {activeTab === 'live' && (
-          <div className="space-y-4 sm:space-y-5">
+          <div className="space-y-1.5 sm:space-y-5">
             <BroadcastScoreboard
               match={match}
               language={language}
               t={t}
-              canUndo={undoStack.length > 0}
-              onUndo={handleUndo}
-              onSwapStrike={handleSwapStrike}
               onStartSecondInningsClick={() => setSecondInningsModalOpen(true)}
               onViewScorecard={() => {
                 setScorecardMatchId(null);
                 setActiveTab('scorecard');
               }}
               onOpenNewMatch={() => setNewMatchModalOpen(true)}
+              onShareLive={() => void handleShareLive()}
+              sharingLive={sharingLive}
             />
 
             {/* Strict Adaptive Layout:
-                Mobile (<768px): 1-column vertical thumb stack
+                Mobile (<768px): compact 1-column stack fitting scoring + This Over on one screen
                 Tablet (768px-1023px): Batters & Bowler side-by-side above full-width Console
                 Desktop (>=1024px): 12-column broadcast desk (Left 7 cols Players/Over, Right 5 cols Console) */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-1.5 sm:gap-5 items-start">
               <div className="lg:col-span-7 min-w-0">
                 <ActivePlayersPanel
                   match={match}
                   t={t}
-                  onSwapStrike={handleSwapStrike}
                   onChangeBowler={() => setBowlerModalMode('manual')}
                 />
               </div>
@@ -962,6 +1116,44 @@ export default function App() {
                   onSwapStrike={handleSwapStrike}
                 />
               </div>
+            </div>
+
+            {/* Bottom Match Actions: New Match + secondary outlined End Innings & End Match */}
+            <div className="pt-3 sm:pt-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2 sm:gap-3">
+              <button
+                type="button"
+                onClick={() => setNewMatchModalOpen(true)}
+                className="min-h-[44px] px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>{t.newMatch}</span>
+              </button>
+
+              {(match.status === 'live' || match.status === 'innings_break') && (
+                <div className="grid grid-cols-2 sm:flex items-center gap-2">
+                  {match.status === 'live' && (
+                    <button
+                      type="button"
+                      onClick={() => setEndInningsModalOpen(true)}
+                      className="min-h-[42px] px-3 sm:px-4 py-2 rounded-xl border border-amber-500/45 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
+                    >
+                      <Flag className="w-4 h-4 shrink-0" />
+                      <span>{t.endInningsBtn}</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => setEndMatchModalOpen(true)}
+                    className={`min-h-[42px] px-3 sm:px-4 py-2 rounded-xl border border-rose-500/45 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
+                      match.status === 'live' ? '' : 'col-span-2'
+                    }`}
+                  >
+                    <Flag className="w-4 h-4 shrink-0" />
+                    <span>{t.endMatchBtn}</span>
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -1018,7 +1210,6 @@ export default function App() {
             authError={authError}
             syncStatus={syncStatus}
             t={t}
-            onChangeLanguage={handleChangeLanguage}
             onSignIn={handleSignIn}
             onSignInRedirect={handleSignInRedirect}
             onDismissAuthError={handleDismissAuthError}
@@ -1069,7 +1260,6 @@ export default function App() {
           authBusy={authBusy}
           authError={authError}
           syncStatus={syncStatus}
-          language={language}
           t={t}
           onClose={() => setAccountModalOpen(false)}
           onSignIn={handleSignIn}
@@ -1077,8 +1267,6 @@ export default function App() {
           onDismissAuthError={handleDismissAuthError}
           onSignOut={handleSignOut}
           onManualSync={handleManualSync}
-          onChangeLanguage={handleChangeLanguage}
-          onOpenNewMatch={() => setNewMatchModalOpen(true)}
         />
       )}
 
@@ -1133,6 +1321,35 @@ export default function App() {
           t={t}
           onClose={() => setNewMatchModalOpen(false)}
           onCreateMatch={handleCreateNewMatch}
+        />
+      )}
+
+      {endInningsModalOpen && (
+        <EndInningsModal
+          match={match}
+          t={t}
+          onClose={() => setEndInningsModalOpen(false)}
+          onConfirm={handleEndCurrentInnings}
+        />
+      )}
+
+      {endMatchModalOpen && (
+        <EndMatchModal
+          match={match}
+          t={t}
+          onClose={() => setEndMatchModalOpen(false)}
+          onEndWithResult={handleEndMatchWithResult}
+          onAbandonMatch={handleAbandonMatch}
+        />
+      )}
+
+      {shareModalData && (
+        <ShareLiveModal
+          shareUrl={shareModalData.url}
+          shareMessage={shareModalData.message}
+          isLiveSynced={shareModalData.isLiveSynced}
+          t={t}
+          onClose={() => setShareModalData(null)}
         />
       )}
     </div>

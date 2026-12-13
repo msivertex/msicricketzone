@@ -349,6 +349,7 @@ export function createDemoMatchWithUndo(): {
       wideExtraRun: true,
       noBallExtraRun: true,
       autoRotateStrike: true,
+      freeHitOnNoBall: false,
     },
     teams,
     currentInningsIndex: 0,

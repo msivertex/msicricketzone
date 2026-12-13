@@ -310,6 +310,7 @@ export async function saveMatchToCloud(uid: string, match: MatchState): Promise<
     wideExtraRun: Boolean(match.rules.wideExtraRun),
     noBallExtraRun: Boolean(match.rules.noBallExtraRun),
     autoRotateStrike: Boolean(match.rules.autoRotateStrike),
+    freeHitOnNoBall: Boolean(match.rules.freeHitOnNoBall),
   };
   const safeToss = match.toss ? stripUndefinedDeep(match.toss) : null;
 
