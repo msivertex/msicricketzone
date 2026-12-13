@@ -1,5 +1,10 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider } from 'firebase/auth';
+import {
+  browserLocalPersistence,
+  getAuth,
+  GoogleAuthProvider,
+  setPersistence,
+} from 'firebase/auth';
 import {
   doc,
   getDocFromServer,
@@ -14,8 +19,24 @@ export const db = initializeFirestore(
   firebaseConfig.firestoreDatabaseId
 );
 export const auth = getAuth(app);
-export const googleProvider = new GoogleAuthProvider();
-googleProvider.setCustomParameters({ prompt: 'select_account' });
+export const firebaseProjectId = firebaseConfig.projectId;
+export const firebaseAuthDomain = firebaseConfig.authDomain;
+
+export const authPersistenceReady: Promise<void> = setPersistence(
+  auth,
+  browserLocalPersistence
+).catch((err) => {
+  // Some restricted webviews/iframes reject localStorage persistence; fall back silently to SDK default.
+  console.warn('Auth persistence fallback:', err);
+});
+
+export function createGoogleProvider(): GoogleAuthProvider {
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+  return provider;
+}
+
+export const googleProvider = createGoogleProvider();
 
 export enum OperationType {
   CREATE = 'create',

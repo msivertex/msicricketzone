@@ -1,15 +1,19 @@
 import React, { useState } from 'react';
 import { User } from 'firebase/auth';
 import {
+  CheckCircle2,
   Cloud,
+  CloudOff,
   Download,
   Globe,
   LogIn,
   LogOut,
   Play,
+  RefreshCw,
   RotateCcw,
   SlidersHorizontal,
   Upload,
+  Users,
   X,
 } from 'lucide-react';
 import { BRAND_LOGO_URL } from '../constants/brand';
@@ -20,7 +24,9 @@ import {
 } from '../i18n/translations';
 import { SyncStatus } from '../services/cloudSyncService';
 import { MatchRules, MatchState } from '../types/cricket';
+import { AuthErrorState } from '../utils/authHelpers';
 import { MATCH_OVER_PRESETS } from '../utils/cricketEngine';
+import { AuthErrorNotice } from './AuthErrorNotice';
 import { BrandWordmark } from './BrandWordmark';
 import { PWAInstallButton } from './PWAInstallButton';
 
@@ -29,10 +35,14 @@ interface MatchSetupTabProps {
   language: AppLanguage;
   user: User | null;
   authBusy: boolean;
+  authError: AuthErrorState | null;
   syncStatus: SyncStatus;
   t: Translations;
   onChangeLanguage: (lang: AppLanguage) => void;
   onSignIn: () => void;
+  onSignInRedirect: () => void;
+  onDismissAuthError: () => void;
+  onManualSync: () => void;
   onSignOut: () => void;
   onUpdateRules: (rules: MatchRules) => void;
   onOpenNewMatch: () => void;
@@ -46,10 +56,14 @@ export function MatchSetupTab({
   language,
   user,
   authBusy,
+  authError,
   syncStatus,
   t,
   onChangeLanguage,
   onSignIn,
+  onSignInRedirect,
+  onDismissAuthError,
+  onManualSync,
   onSignOut,
   onUpdateRules,
   onOpenNewMatch,
@@ -134,22 +148,54 @@ export function MatchSetupTab({
               <div className="text-sm sm:text-base font-bold text-white truncate">
                 {user ? user.displayName || user.email : t.guestMode}
               </div>
-              <div className="text-xs text-emerald-400 truncate">
-                {user ? user.email : syncLabel}
+              <div className="text-xs text-slate-400 truncate">
+                {user ? user.email : t.syncLocalOnly}
+              </div>
+              <div className="mt-1 inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-300">
+                {syncStatus === 'offline_synced' || syncStatus === 'local_only' ? (
+                  <CloudOff className="w-3.5 h-3.5 text-amber-400" />
+                ) : (
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                )}
+                <span>{syncLabel}</span>
               </div>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             {user ? (
-              <button
-                type="button"
-                onClick={onSignOut}
-                className="min-h-[42px] px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-semibold text-slate-200 flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-              >
-                <LogOut className="w-4 h-4 text-amber-400" />
-                <span>{t.signOut}</span>
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={onManualSync}
+                  disabled={syncStatus === 'syncing'}
+                  className="min-h-[42px] px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-xs font-semibold text-emerald-300 flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                >
+                  <RefreshCw
+                    className={`w-3.5 h-3.5 ${
+                      syncStatus === 'syncing' ? 'animate-spin' : ''
+                    }`}
+                  />
+                  <span>{t.syncNow}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={authBusy}
+                  onClick={onSignIn}
+                  className="min-h-[42px] px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 disabled:opacity-50 border border-white/15 text-xs font-semibold text-slate-200 flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                >
+                  <Users className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>{authBusy ? t.signingIn : t.switchAccount}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onSignOut}
+                  className="min-h-[42px] px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-semibold text-slate-200 flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                >
+                  <LogOut className="w-4 h-4 text-amber-400" />
+                  <span>{t.signOut}</span>
+                </button>
+              </>
             ) : (
               <button
                 type="button"
@@ -163,7 +209,23 @@ export function MatchSetupTab({
             )}
           </div>
         </div>
-        {!user && <p className="text-xs text-slate-400">{t.guestHint}</p>}
+        {!user && (
+          <div className="space-y-1">
+            <p className="text-xs text-slate-300 bn-text">{t.guestHint}</p>
+            <p className="text-[11px] text-slate-400 bn-text">
+              {t.authSelectAccountHint}
+            </p>
+          </div>
+        )}
+        {authError && (
+          <AuthErrorNotice
+            error={authError}
+            authBusy={authBusy}
+            t={t}
+            onRetryRedirect={onSignInRedirect}
+            onDismiss={onDismissAuthError}
+          />
+        )}
       </div>
 
       {/* 3-Language Switcher Card */}

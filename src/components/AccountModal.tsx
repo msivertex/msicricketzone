@@ -8,22 +8,27 @@ import {
   LogOut,
   Plus,
   RefreshCw,
+  Users,
   X,
 } from 'lucide-react';
 import { BRAND_LOGO_URL } from '../constants/brand';
 import { AppLanguage, Translations } from '../i18n/translations';
 import { SyncStatus } from '../services/cloudSyncService';
+import { AuthErrorState } from '../utils/authHelpers';
+import { AuthErrorNotice } from './AuthErrorNotice';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface AccountModalProps {
   user: User | null;
   authBusy: boolean;
-  authError: string | null;
+  authError: AuthErrorState | null;
   syncStatus: SyncStatus;
   language: AppLanguage;
   t: Translations;
   onClose: () => void;
   onSignIn: () => void;
+  onSignInRedirect: () => void;
+  onDismissAuthError: () => void;
   onSignOut: () => void;
   onManualSync: () => void;
   onChangeLanguage: (lang: AppLanguage) => void;
@@ -39,6 +44,8 @@ export function AccountModal({
   t,
   onClose,
   onSignIn,
+  onSignInRedirect,
+  onDismissAuthError,
   onSignOut,
   onManualSync,
   onChangeLanguage,
@@ -60,8 +67,8 @@ export function AccountModal({
       aria-modal="true"
       aria-label={t.accountTitle}
     >
-      <div className="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-[#0e1613] border border-white/15 shadow-2xl overflow-hidden">
-        <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between">
+      <div className="w-full sm:max-w-md max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-2xl bg-[#0e1613] border border-white/15 shadow-2xl">
+        <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between sticky top-0 bg-[#0e1613] z-10">
           <div className="flex items-center gap-2.5 min-w-0">
             <img
               src={BRAND_LOGO_URL}
@@ -117,40 +124,61 @@ export function AccountModal({
             </div>
 
             {!user && (
-              <p className="text-xs text-slate-400 leading-relaxed">
-                {t.guestHint}
-              </p>
+              <div className="space-y-1">
+                <p className="text-xs text-slate-300 leading-relaxed bn-text">
+                  {t.guestHint}
+                </p>
+                <p className="text-[11px] text-slate-400 leading-relaxed bn-text">
+                  {t.authSelectAccountHint}
+                </p>
+              </div>
             )}
 
             {authError && (
-              <p className="text-xs text-rose-300 bg-rose-500/10 border border-rose-500/30 rounded-lg px-3 py-2">
-                {authError}
-              </p>
+              <AuthErrorNotice
+                error={authError}
+                authBusy={authBusy}
+                t={t}
+                onRetryRedirect={onSignInRedirect}
+                onDismiss={onDismissAuthError}
+                compact
+              />
             )}
 
-            <div className="flex items-center gap-2 pt-1">
+            <div className="space-y-2 pt-1">
               {user ? (
                 <>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={onManualSync}
+                      disabled={syncStatus === 'syncing'}
+                      className="flex-1 min-h-[42px] px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-xs font-semibold text-emerald-300 flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <RefreshCw
+                        className={`w-3.5 h-3.5 ${
+                          syncStatus === 'syncing' ? 'animate-spin' : ''
+                        }`}
+                      />
+                      <span>{t.syncNow}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={onSignOut}
+                      className="flex-1 min-h-[42px] px-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-semibold text-slate-200 flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <LogOut className="w-3.5 h-3.5 text-amber-400" />
+                      <span>{t.signOut}</span>
+                    </button>
+                  </div>
                   <button
                     type="button"
-                    onClick={onManualSync}
-                    disabled={syncStatus === 'syncing'}
-                    className="flex-1 min-h-[42px] px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-xs font-semibold text-emerald-300 flex items-center justify-center gap-1.5 cursor-pointer"
+                    disabled={authBusy}
+                    onClick={onSignIn}
+                    className="w-full min-h-[40px] px-3 rounded-xl bg-white/5 hover:bg-white/10 disabled:opacity-50 border border-white/10 text-xs font-semibold text-slate-200 flex items-center justify-center gap-1.5 cursor-pointer"
                   >
-                    <RefreshCw
-                      className={`w-3.5 h-3.5 ${
-                        syncStatus === 'syncing' ? 'animate-spin' : ''
-                      }`}
-                    />
-                    <span>{t.syncNow}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={onSignOut}
-                    className="flex-1 min-h-[42px] px-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-semibold text-slate-200 flex items-center justify-center gap-1.5 cursor-pointer"
-                  >
-                    <LogOut className="w-3.5 h-3.5 text-amber-400" />
-                    <span>{t.signOut}</span>
+                    <Users className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>{authBusy ? t.signingIn : t.switchAccount}</span>
                   </button>
                 </>
               ) : (

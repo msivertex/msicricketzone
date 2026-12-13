@@ -270,6 +270,25 @@ export interface Translations {
   customOversInputLabel: string;
   applyLabel: string;
   invalidOversWarn: string;
+  switchAccount: string;
+  tryRedirectSignIn: string;
+  stayGuestBtn: string;
+  copyDomainBtn: string;
+  domainCopiedLabel: string;
+  authUnauthorizedTitle: string;
+  authUnauthorizedBody: string;
+  authPopupBlockedTitle: string;
+  authPopupBlockedBody: string;
+  authPopupClosedTitle: string;
+  authPopupClosedBody: string;
+  authNetworkErrorBody: string;
+  authIframeHint: string;
+  authGenericErrorTitle: string;
+  authProjectLabel: string;
+  authDomainLabel: string;
+  authSafeOfflineNote: string;
+  authSelectAccountHint: string;
+  authErrorDismiss: string;
 }
 
 const RAW_DICTIONARY: Record<keyof Translations, [string, string, string]> = {
@@ -649,6 +668,81 @@ const RAW_DICTIONARY: Record<keyof Translations, [string, string, string]> = {
     '১ থেকে ৫০-এর মধ্যে একটি পূর্ণ সংখ্যা লিখুন।',
     '1 থেকে 50-এর মধ্যে একটি পূর্ণ সংখ্যা লিখুন।',
   ],
+  switchAccount: [
+    'Switch Account',
+    'অ্যাকাউন্ট পরিবর্তন',
+    'Switch Account',
+  ],
+  tryRedirectSignIn: [
+    'Try Redirect Sign-In',
+    'রিডাইরেক্ট দিয়ে সাইন ইন',
+    'Redirect দিয়ে Sign In',
+  ],
+  stayGuestBtn: [
+    'Continue in Guest Mode',
+    'গেস্ট মোডে চালিয়ে যান',
+    'Guest Mode-এ থাকুন',
+  ],
+  copyDomainBtn: ['Copy Domain', 'ডোমেইন কপি', 'Copy Domain'],
+  domainCopiedLabel: ['Copied!', 'কপি হয়েছে!', 'Copied!'],
+  authUnauthorizedTitle: [
+    'Domain Not Authorized',
+    'ডোমেইন অনুমোদিত নয়',
+    'Domain Not Authorized',
+  ],
+  authUnauthorizedBody: [
+    'Add this domain in Firebase Console → Authentication → Settings → Authorized domains. Until then, all your data stays safely saved locally.',
+    'Firebase Console → Authentication → Settings → Authorized domains-এ নিচের ডোমেইনটি যোগ করুন। অনুমোদন না হওয়া পর্যন্ত আপনার সব তথ্য এই ডিভাইসে নিরাপদ থাকবে।',
+    'Firebase Console → Authentication → Settings → Authorized domains-এ নিচের Domain যোগ করুন। ততক্ষণ আপনার সব Data এই device-এ safe থাকবে।',
+  ],
+  authPopupBlockedTitle: [
+    'Google Popup Blocked',
+    'গুগল পপআপ ব্লক হয়েছে',
+    'Google Popup Blocked',
+  ],
+  authPopupBlockedBody: [
+    'Your browser blocked the Google account chooser popup. Allow popups for this site or try Redirect Sign-In.',
+    'ব্রাউজার গুগল অ্যাকাউন্ট বাছাই করার পপআপ ব্লক করেছে। পপআপ অনুমতি দিন অথবা রিডাইরেক্ট দিয়ে সাইন ইন করুন।',
+    'Browser Google account chooser popup block করেছে। Popup allow করুন অথবা Redirect দিয়ে Sign In করুন।',
+  ],
+  authPopupClosedTitle: [
+    'Sign-In Cancelled',
+    'সাইন ইন বাতিল হয়েছে',
+    'Sign-In Cancelled',
+  ],
+  authPopupClosedBody: [
+    'The Google account chooser was closed before signing in. Tap Sign in with Google again to choose an account.',
+    'অ্যাকাউন্ট বাছাই করার আগেই গুগল সাইন-ইন উইন্ডো বন্ধ হয়ে গেছে। অ্যাকাউন্ট বাছাই করতে আবার ট্যাপ করুন।',
+    'Account choose করার আগেই Google Sign-In window বন্ধ হয়ে গেছে। আবার tap করুন।',
+  ],
+  authNetworkErrorBody: [
+    'Network issue while connecting to Google Sign-In. Check your internet connection or keep scoring offline.',
+    'ইন্টারনেট সংযোগ সমস্যার কারণে গুগল সাইন ইন হয়নি। সংযোগ পরীক্ষা করুন অথবা অফলাইনে চালিয়ে যান।',
+    'Network issue-এর কারণে Google Sign-In হয়নি। Connection check করুন অথবা offline চালিয়ে যান।',
+  ],
+  authIframeHint: [
+    'In a preview frame? Open the app in a separate browser tab if Google blocks the chooser.',
+    'প্রিভিউ ফ্রেমে সাইন ইন আটকে গেলে অ্যাপটি আলাদা ব্রাউজার ট্যাবে খুলে চেষ্টা করুন।',
+    'Preview frame-এ Sign-In block হলে আলাদা browser tab-এ open করে try করুন।',
+  ],
+  authGenericErrorTitle: [
+    'Google Sign-In Issue',
+    'গুগল সাইন ইন সমস্যা',
+    'Google Sign-In Issue',
+  ],
+  authProjectLabel: ['Firebase Project', 'Firebase প্রজেক্ট', 'Firebase Project'],
+  authDomainLabel: ['Domain to add', 'যোগ করার ডোমেইন', 'Domain to add'],
+  authSafeOfflineNote: [
+    'Guest Local Mode is active — matches, teams, players & career stats stay safe on this device.',
+    'গেস্ট লোকাল মোড চালু আছে — সব ম্যাচ, দল, খেলোয়াড় ও ক্যারিয়ার রেকর্ড এই ডিভাইসে নিরাপদে সেভ হচ্ছে।',
+    'Guest Local Mode active — সব Match, Team, Player ও Career Stats এই device-এ safe আছে।',
+  ],
+  authSelectAccountHint: [
+    'Choose from the Google accounts signed in on your device.',
+    'আপনার ডিভাইসের যেকোনো গুগল অ্যাকাউন্ট বেছে নিয়ে সাইন ইন করুন।',
+    'আপনার device-এর যেকোনো Google account select করে Sign in করুন।',
+  ],
+  authErrorDismiss: ['Dismiss', 'বন্ধ করুন', 'Dismiss'],
 };
 
 const BANGLA_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];

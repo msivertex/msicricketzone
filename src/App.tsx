@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   onAuthStateChanged,
-  signInWithPopup,
   signOut,
   User,
 } from 'firebase/auth';
@@ -37,7 +36,14 @@ import {
   isLegacyPlayerId,
   matchHasLegacyPlayers,
 } from './data/demoData';
-import { auth, googleProvider } from './firebase';
+import { AuthErrorNotice } from './components/AuthErrorNotice';
+import { auth } from './firebase';
+import {
+  AuthErrorState,
+  checkGoogleRedirectResult,
+  extractAuthError,
+  signInWithGoogleSmart,
+} from './utils/authHelpers';
 import { AppLanguage, getTranslations } from './i18n/translations';
 import {
   AccountWorkspaceData,
@@ -103,7 +109,7 @@ export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
-  const [authError, setAuthError] = useState<string | null>(null);
+  const [authError, setAuthError] = useState<AuthErrorState | null>(null);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('local_only');
 
   const [workspace, setWorkspace] = useState<AccountWorkspaceData>(() =>
@@ -123,6 +129,9 @@ export default function App() {
 
   const cloudSaveTimerRef = useRef<number | null>(null);
   const skipNextCloudSaveRef = useRef(false);
+  const prevUidRef = useRef<string | null>(null);
+  const workspaceRef = useRef<AccountWorkspaceData>(workspace);
+  workspaceRef.current = workspace;
 
   const { match, undoStack, matchHistory, language } = workspace;
   const t = getTranslations(language);
@@ -165,20 +174,44 @@ export default function App() {
     };
   }, [match, user, authReady]);
 
+  // Check for returning Google redirect sign-in result on app startup
+  useEffect(() => {
+    let active = true;
+    void checkGoogleRedirectResult().then(({ error }) => {
+      if (!active || !error) return;
+      if (
+        error.code &&
+        error.code !== 'auth/no-auth-event' &&
+        error.code !== 'auth/null-user'
+      ) {
+        setAuthError(error);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   // Listen to Firebase Auth state & hydrate per-account cloud + local data
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       setUser(firebaseUser);
       setAuthReady(true);
-      setAuthError(null);
 
       if (!firebaseUser) {
+        prevUidRef.current = null;
         const guestData = buildInitialGuestWorkspace();
         skipNextCloudSaveRef.current = true;
         setWorkspace(guestData);
         setSyncStatus('local_only');
         return;
       }
+
+      const switchedFromAnotherUser =
+        Boolean(prevUidRef.current) && prevUidRef.current !== firebaseUser.uid;
+      prevUidRef.current = firebaseUser.uid;
+
+      setAuthError(null);
 
       // Immediately load this Gmail account's local cache if available
       const localAcct = loadLocalAccountWorkspace(firebaseUser.uid);
@@ -189,7 +222,17 @@ export default function App() {
 
       setSyncStatus('syncing');
       try {
-        const seedSource = localAcct ?? workspace;
+        const cleanFallback = (): AccountWorkspaceData => {
+          const demo = createDemoMatchWithUndo();
+          return {
+            language: workspaceRef.current.language,
+            match: demo.match,
+            undoStack: demo.undoStack,
+            matchHistory: [demo.match],
+          };
+        };
+        const seedSource =
+          localAcct ?? (switchedFromAnotherUser ? cleanFallback() : workspaceRef.current);
         const cloudLang = await ensureUserProfile(
           firebaseUser,
           seedSource.language,
@@ -316,39 +359,37 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleSignIn = async () => {
+  const runGoogleSignIn = async (mode: 'auto' | 'redirect') => {
     setAuthBusy(true);
     setAuthError(null);
     try {
-      await signInWithPopup(auth, googleProvider);
-      setAccountModalOpen(false);
-    } catch (err) {
-      const code =
-        typeof err === 'object' && err !== null && 'code' in err
-          ? String((err as { code?: unknown }).code ?? '')
-          : '';
-      const msg = err instanceof Error ? err.message : String(err);
-      if (code === 'auth/popup-closed-by-user' || msg.includes('popup-closed')) {
-        setAuthError('Sign-in popup was closed. Please tap Sign in again.');
-      } else if (code === 'auth/popup-blocked' || msg.includes('popup-blocked')) {
-        setAuthError(
-          'Browser blocked the Google popup. Please allow popups or open the app in a standalone tab.'
-        );
-      } else if (code === 'auth/unauthorized-domain') {
-        setAuthError(
-          'This preview domain is not authorized in Firebase Auth yet. Your matches still save locally offline.'
-        );
-      } else {
-        setAuthError(msg);
+      const outcome = await signInWithGoogleSmart(mode);
+      if (outcome.method === 'popup') {
+        setAccountModalOpen(false);
       }
+    } catch (err) {
+      setAuthError(extractAuthError(err));
     } finally {
       setAuthBusy(false);
     }
   };
 
+  const handleSignIn = () => {
+    void runGoogleSignIn('auto');
+  };
+
+  const handleSignInRedirect = () => {
+    void runGoogleSignIn('redirect');
+  };
+
+  const handleDismissAuthError = () => {
+    setAuthError(null);
+  };
+
   const handleSignOut = async () => {
     try {
       await signOut(auth);
+      setAuthError(null);
       setAccountModalOpen(false);
     } catch {
       // ignore
@@ -862,6 +903,18 @@ export default function App() {
 
       {/* Main Responsive Workspace */}
       <main className="max-w-[1400px] mx-auto px-3 sm:px-6 pt-3.5 sm:pt-5">
+        {authError && !accountModalOpen && activeTab !== 'setup' && (
+          <div className="mb-4">
+            <AuthErrorNotice
+              error={authError}
+              authBusy={authBusy}
+              t={t}
+              onRetryRedirect={handleSignInRedirect}
+              onDismiss={handleDismissAuthError}
+              compact
+            />
+          </div>
+        )}
         {activeTab === 'live' && (
           <div className="space-y-4 sm:space-y-5">
             <BroadcastScoreboard
@@ -962,10 +1015,14 @@ export default function App() {
             language={language}
             user={user}
             authBusy={authBusy}
+            authError={authError}
             syncStatus={syncStatus}
             t={t}
             onChangeLanguage={handleChangeLanguage}
             onSignIn={handleSignIn}
+            onSignInRedirect={handleSignInRedirect}
+            onDismissAuthError={handleDismissAuthError}
+            onManualSync={handleManualSync}
             onSignOut={handleSignOut}
             onUpdateRules={handleUpdateRules}
             onOpenNewMatch={() => setNewMatchModalOpen(true)}
@@ -1016,6 +1073,8 @@ export default function App() {
           t={t}
           onClose={() => setAccountModalOpen(false)}
           onSignIn={handleSignIn}
+          onSignInRedirect={handleSignInRedirect}
+          onDismissAuthError={handleDismissAuthError}
           onSignOut={handleSignOut}
           onManualSync={handleManualSync}
           onChangeLanguage={handleChangeLanguage}
