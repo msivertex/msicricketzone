@@ -228,52 +228,63 @@ function buildLiveSharePayload(
   );
 
   const clampInt = (n: number, max: number) =>
-    Math.max(0, Math.min(max, Math.round(n) || 0));
+    Math.max(0, Math.min(max, Math.round(Number(n) || 0)));
+
+  const safeStr = (val: unknown, fallback: string, maxLen: number): string => {
+    const trimmed = String(val ?? '').trim();
+    return (trimmed || fallback).slice(0, maxLen);
+  };
 
   const striker: LiveShareBatter | null = strikerPlayer
     ? {
-        name: strikerPlayer.name.slice(0, 100),
+        name: safeStr(strikerPlayer.name, 'Batter', 100),
         runs: clampInt(strikerStat?.runs ?? 0, 2000),
         balls: clampInt(strikerStat?.balls ?? 0, 2000),
         fours: clampInt(strikerStat?.fours ?? 0, 500),
         sixes: clampInt(strikerStat?.sixes ?? 0, 500),
-        sr: String(
-          calculateStrikeRate(strikerStat?.runs ?? 0, strikerStat?.balls ?? 0)
-        ).slice(0, 16),
+        sr: safeStr(
+          calculateStrikeRate(strikerStat?.runs ?? 0, strikerStat?.balls ?? 0),
+          '0.0',
+          16
+        ),
         isCaptain: isPlayerCaptain(battingTeam, strikerPlayer.id),
       }
     : null;
 
   const nonStriker: LiveShareBatter | null = nonStrikerPlayer
     ? {
-        name: nonStrikerPlayer.name.slice(0, 100),
+        name: safeStr(nonStrikerPlayer.name, 'Batter', 100),
         runs: clampInt(nonStrikerStat?.runs ?? 0, 2000),
         balls: clampInt(nonStrikerStat?.balls ?? 0, 2000),
         fours: clampInt(nonStrikerStat?.fours ?? 0, 500),
         sixes: clampInt(nonStrikerStat?.sixes ?? 0, 500),
-        sr: String(
+        sr: safeStr(
           calculateStrikeRate(
             nonStrikerStat?.runs ?? 0,
             nonStrikerStat?.balls ?? 0
-          )
-        ).slice(0, 16),
+          ),
+          '0.0',
+          16
+        ),
         isCaptain: isPlayerCaptain(battingTeam, nonStrikerPlayer.id),
       }
     : null;
 
   const bowler: LiveShareBowler | null = bowlerPlayer
     ? {
-        name: bowlerPlayer.name.slice(0, 100),
-        overs: formatOvers(bowlerStat?.ballsBowled ?? 0).slice(0, 16),
+        name: safeStr(bowlerPlayer.name, 'Bowler', 100),
+        overs: safeStr(formatOvers(bowlerStat?.ballsBowled ?? 0), '0.0', 16),
         maidens: clampInt(bowlerStat?.maidens ?? 0, 100),
         runs: clampInt(bowlerStat?.runsConceded ?? 0, 1000),
         wickets: clampInt(bowlerStat?.wickets ?? 0, 20),
-        eco: String(
+        eco: safeStr(
           calculateEconomy(
             bowlerStat?.runsConceded ?? 0,
             bowlerStat?.ballsBowled ?? 0
-          )
-        ).slice(0, 16),
+          ),
+          '0.00',
+          16
+        ),
         isCaptain: isPlayerCaptain(bowlingTeam, bowlerPlayer.id),
       }
     : null;
@@ -282,34 +293,45 @@ function buildLiveSharePayload(
     shareId: sanitizeId(shareId),
     ownerId: sanitizeId(uid),
     matchId: sanitizeId(match.id),
-    title: (match.title || 'MSI Cricket Match').slice(0, 150),
+    title: safeStr(match.title, 'MSI Cricket Match', 150),
     status: match.status,
     oversLimit,
-    target: match.target !== null ? clampInt(match.target, 5000) : null,
-    resultText: match.resultText ? match.resultText.slice(0, 300) : null,
-    currentInningsNumber: inn.inningsNumber,
-    battingTeamName: (battingTeam.name || 'Team 1').slice(0, 100),
-    battingTeamShort: (battingTeam.shortName || 'T1').slice(0, 8),
+    target:
+      match.target !== null && match.target !== undefined
+        ? clampInt(match.target, 5000)
+        : null,
+    resultText: match.resultText ? String(match.resultText).slice(0, 300) : null,
+    currentInningsNumber: inn.inningsNumber === 2 ? 2 : 1,
+    battingTeamName: safeStr(battingTeam.name, 'Team 1', 100),
+    battingTeamShort: safeStr(battingTeam.shortName, 'T1', 8),
     battingTeamAccent: battingTeam.accent === 'amber' ? 'amber' : 'emerald',
-    bowlingTeamName: (bowlingTeam.name || 'Team 2').slice(0, 100),
-    bowlingTeamShort: (bowlingTeam.shortName || 'T2').slice(0, 8),
+    bowlingTeamName: safeStr(bowlingTeam.name, 'Team 2', 100),
+    bowlingTeamShort: safeStr(bowlingTeam.shortName, 'T2', 8),
     runs: clampInt(inn.runs, 5000),
     wickets: clampInt(inn.wickets, 20),
     legalBalls: clampInt(inn.legalBalls, 500),
-    crr: String(calculateRunRate(inn.runs, inn.legalBalls)).slice(0, 16),
-    rrr: rrr.slice(0, 16),
+    crr: safeStr(calculateRunRate(inn.runs, inn.legalBalls), '0.00', 16),
+    rrr: safeStr(rrr, '--', 16),
     extrasTotal,
     isFreeHit: Boolean(match.rules.freeHitOnNoBall && inn.isFreeHit),
     firstInningsSummary,
     striker,
     nonStriker,
     bowler,
-    currentOverNumber,
+    currentOverNumber: Math.min(50, Math.max(1, Math.round(currentOverNumber) || 1)),
     currentOverRuns,
     thisOver: inn.currentOverDeliveries
       .slice(-25)
       .map((d) => String(d.label || '0').slice(0, 12)),
   };
+}
+
+function clearStoredShareId(matchId: string): void {
+  const map = readShareMap();
+  if (matchId in map) {
+    delete map[matchId];
+    writeShareMap(map);
+  }
 }
 
 export async function publishLiveShareSnapshot(
@@ -322,22 +344,46 @@ export async function publishLiveShareSnapshot(
   const ref = doc(db, 'liveShares', safeShareId);
   const payload = buildLiveSharePayload(uid, safeShareId, match);
 
-  try {
-    const exists = knownShareDocs.has(path) || (await getDoc(ref)).exists();
-    if (!exists) {
+  let exists = knownShareDocs.has(path);
+  if (!exists) {
+    try {
+      const snap = await getDoc(ref);
+      exists = snap.exists();
+      if (exists) {
+        const existingData = snap.data();
+        if (
+          existingData?.ownerId !== payload.ownerId ||
+          existingData?.matchId !== payload.matchId
+        ) {
+          // Stale or mismatched local shareId — drop it so a fresh share creates a new doc
+          clearStoredShareId(match.id);
+          return;
+        }
+      }
+    } catch (error) {
+      handleFirestoreError(error, OperationType.GET, path);
+    }
+  }
+
+  if (!exists) {
+    try {
       await setDoc(ref, {
         ...payload,
         updatedAt: serverTimestamp(),
       });
       knownShareDocs.add(path);
-    } else {
-      knownShareDocs.add(path);
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, path);
+    }
+  } else {
+    knownShareDocs.add(path);
+    try {
       await updateDoc(ref, {
         ...payload,
         updatedAt: serverTimestamp(),
       });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, path);
     }
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, path);
   }
 }
