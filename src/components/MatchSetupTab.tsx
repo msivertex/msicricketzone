@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { User } from 'firebase/auth';
 import {
   CheckCircle2,
@@ -76,6 +76,16 @@ export function MatchSetupTab({
   const [customOversError, setCustomOversError] = useState<boolean>(false);
   const [confirmDemoReset, setConfirmDemoReset] = useState(false);
   const [importFeedback, setImportFeedback] = useState<string | null>(null);
+  const [aboutOpen, setAboutOpen] = useState(false);
+
+  useEffect(() => {
+    if (!aboutOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setAboutOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [aboutOpen]);
 
   const presets = MATCH_OVER_PRESETS;
   const isCustomActive = !presets.some((ov) => ov === rules.oversLimit);
@@ -566,7 +576,12 @@ export function MatchSetupTab({
 
       {/* About & Creator Credit + PWA Install */}
       <div className="rounded-2xl bg-[#0e1613] border border-white/10 p-4 sm:p-5 space-y-4">
-        <div className="flex items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={() => setAboutOpen(true)}
+          aria-label={language === 'bn' ? 'MSI Cricket Zone সম্পর্কে' : 'About MSI Cricket Zone'}
+          className="w-full text-left flex items-center justify-between gap-3 rounded-xl cursor-pointer active:scale-[0.99] transition-transform focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
+        >
           <div className="flex items-center gap-3 min-w-0">
             <img
               src={BRAND_LOGO_URL}
@@ -585,9 +600,130 @@ export function MatchSetupTab({
               </div>
             </div>
           </div>
-        </div>
+        </button>
         <PWAInstallButton t={t} />
       </div>
+
+      {/* About Popup Dialog */}
+      {aboutOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="about-msi-title"
+          onClick={() => setAboutOpen(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg max-h-[88vh] flex flex-col rounded-2xl bg-[#0e1613] border border-white/15 shadow-2xl overflow-hidden"
+          >
+            {/* Header */}
+            <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between gap-3 shrink-0 bg-[#0e1613]">
+              <h3
+                id="about-msi-title"
+                className="text-base sm:text-lg font-bold text-white truncate"
+              >
+                {language === 'bn'
+                  ? 'MSI Cricket Zone সম্পর্কে'
+                  : 'About MSI Cricket Zone'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setAboutOpen(false)}
+                aria-label={t.closeLabel}
+                className="min-h-[40px] min-w-[40px] rounded-xl bg-white/5 hover:bg-white/10 flex items-center justify-center text-slate-300 hover:text-white cursor-pointer shrink-0"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Scrollable Body */}
+            <div className="p-5 sm:p-6 overflow-y-auto space-y-5">
+              {/* Identity Block */}
+              <div className="flex flex-col items-center text-center gap-2.5 pb-4 border-b border-white/10">
+                <img
+                  src={BRAND_LOGO_URL}
+                  alt="MSI Cricket Zone"
+                  className="w-16 h-16 rounded-2xl object-cover border border-amber-400/40 shadow-lg"
+                />
+                <BrandWordmark className="h-[38px] object-center" />
+                <div className="space-y-0.5 pt-1">
+                  <div className="text-sm font-semibold text-emerald-300">
+                    Created by MD Shariful Islam
+                  </div>
+                  <div className="text-xs font-medium text-amber-300/90">
+                    {language === 'bn'
+                      ? 'প্রতিষ্ঠাতা, MSI Vertex'
+                      : 'Founder, MSI Vertex'}
+                  </div>
+                </div>
+              </div>
+
+              {/* Story Paragraphs */}
+              {language === 'bn' ? (
+                <div className="space-y-4 text-sm text-slate-200 leading-[1.75]">
+                  <p>
+                    MSI Cricket Zone জন্ম নিয়েছে একটা সহজ স্বপ্ন থেকে — পাড়া-মহল্লা,
+                    স্কুল আর কলেজের প্রতিটা ক্রিকেট ম্যাচও বড় স্টেডিয়ামের মতোই সম্মান,
+                    উত্তেজনা আর প্রফেশনাল স্কোরিং পাওয়ার যোগ্য।
+                  </p>
+                  <p>
+                    এই অ্যাপের পেছনে আছে MD Shariful Islam-এর গল্প, MSI Vertex-এর
+                    প্রতিষ্ঠাতা। সীমিত সামর্থ্য কিন্তু অসীম জেদ নিয়ে তিনি অসংখ্য ঘণ্টা
+                    ভেবেছেন, পরিকল্পনা করেছেন আর বানিয়েছেন — বিশ্রাম আর আরাম ত্যাগ করে,
+                    ধাপে ধাপে শিখে, কঠিন সময়েও হাল না ছেড়ে। এই অ্যাপের প্রতিটা স্ক্রিন,
+                    প্রতিটা বাটন আর প্রতিটা নিয়মে মিশে আছে তাঁর পরিশ্রম, ধৈর্য আর অধ্যবসায়।
+                  </p>
+                  <p>
+                    MSI Vertex তাঁর নিজের প্রতিষ্ঠান, একটা বিশ্বাসের উপর দাঁড়িয়ে: প্রযুক্তি
+                    সাধারণ মানুষ আর তাদের আবেগের সেবায় লাগা উচিত। MSI Cricket Zone সেই
+                    যাত্রার প্রথম ধাপ — তৃণমূল ক্রিকেটের প্রতি ভালোবাসা থেকে, ছোট মাঠে বড়
+                    স্বপ্ন দেখা প্রতিটা খেলোয়াড়ের জন্য।
+                  </p>
+                  <div className="pt-2 border-t border-white/10 space-y-1">
+                    <p className="text-slate-100 font-medium">
+                      এই যাত্রায় পাশে থাকার জন্য ধন্যবাদ।
+                    </p>
+                    <p className="text-emerald-300 font-semibold">
+                      — MD Shariful Islam, প্রতিষ্ঠাতা, MSI Vertex
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-4 text-sm text-slate-200 leading-relaxed">
+                  <p>
+                    MSI Cricket Zone was born from a simple dream — that every
+                    para-moholla, school and college cricket match deserves the same
+                    respect, excitement and professional scoring as the big stadiums.
+                  </p>
+                  <p>
+                    Behind this app is the story of MD Shariful Islam, founder of MSI
+                    Vertex. With limited resources but unlimited determination, he spent
+                    countless hours thinking, planning and building — sacrificing rest and
+                    comfort, learning step by step, and never giving up when things got
+                    difficult. Every screen, every button and every rule in this app
+                    carries his hard work, patience and perseverance.
+                  </p>
+                  <p>
+                    MSI Vertex is his own venture, built on one belief: technology should
+                    serve ordinary people and their passion. MSI Cricket Zone is the first
+                    step of that journey — made with love for grassroots cricket and for
+                    every player who dreams big on a small field.
+                  </p>
+                  <div className="pt-2 border-t border-white/10 space-y-1">
+                    <p className="text-slate-100 font-medium">
+                      Thank you for being part of this journey.
+                    </p>
+                    <p className="text-emerald-300 font-semibold">
+                      — MD Shariful Islam, Founder, MSI Vertex
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
