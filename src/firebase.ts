@@ -12,15 +12,22 @@ import {
 } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
 
-const app = initializeApp(firebaseConfig);
+const effectiveFirebaseConfig = {
+  ...firebaseConfig,
+  authDomain: import.meta.env.PROD
+    ? 'msicricketzone.vercel.app'
+    : firebaseConfig.authDomain,
+};
+
+const app = initializeApp(effectiveFirebaseConfig);
 export const db = initializeFirestore(
   app,
   { ignoreUndefinedProperties: true },
-  firebaseConfig.firestoreDatabaseId
+  effectiveFirebaseConfig.firestoreDatabaseId
 );
 export const auth = getAuth(app);
-export const firebaseProjectId = firebaseConfig.projectId;
-export const firebaseAuthDomain = firebaseConfig.authDomain;
+export const firebaseProjectId = effectiveFirebaseConfig.projectId;
+export const firebaseAuthDomain = effectiveFirebaseConfig.authDomain;
 
 export const authPersistenceReady: Promise<void> = setPersistence(
   auth,
