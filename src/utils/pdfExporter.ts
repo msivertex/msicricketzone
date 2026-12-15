@@ -94,15 +94,21 @@ function parseMatchHeaderMeta(
   cupName: string;
   matchType: string;
   metaLine: string;
+  metaTopLine: string;
+  metaBottomLine: string;
 } {
   const raw = (match.title || '').trim();
+  const explicitTournament = (match.tournamentName || '').trim();
   const emParts = raw.split(/\s+—\s+/);
   const dotParts = raw.split(/\s+·\s+/);
 
-  let cupName = extractTournamentName(raw);
+  let cupName = '';
   let matchType = '';
 
-  if (emParts.length > 1) {
+  if (explicitTournament) {
+    cupName = explicitTournament;
+    matchType = raw;
+  } else if (emParts.length > 1) {
     cupName = emParts[0].trim();
     matchType = emParts.slice(1).join(' — ').trim();
   } else if (dotParts.length > 1) {
@@ -113,6 +119,8 @@ function parseMatchHeaderMeta(
       .replace(/^[\d০-৯]+\s*(Overs|ওভার)(\s+Match)?$/i, '')
       .trim();
     matchType = rest;
+  } else {
+    cupName = extractTournamentName(raw);
   }
 
   if (!matchType) {
@@ -120,8 +128,10 @@ function parseMatchHeaderMeta(
   }
 
   const dateStr = formatDateLabel(match.createdAt, lang);
-  const metaLine = `${formatLocalizedNumber(match.rules.oversLimit, lang)} ${t.oversUnit} · ${formatLocalizedNumber(match.rules.playersPerSide, lang)} ${t.playersUnit} · ${dateStr}`;
-  return { cupName, matchType, metaLine };
+  const metaTopLine = `${formatLocalizedNumber(match.rules.oversLimit, lang)} ${t.oversUnit} · ${formatLocalizedNumber(match.rules.playersPerSide, lang)} ${t.playersUnit}`;
+  const metaBottomLine = dateStr;
+  const metaLine = `${metaTopLine} · ${metaBottomLine}`;
+  return { cupName, matchType, metaLine, metaTopLine, metaBottomLine };
 }
 
 async function ensureFontsLoaded(): Promise<void> {
@@ -476,6 +486,8 @@ interface PdfHeaderMeta {
   cupName: string;
   matchType: string;
   metaLine: string;
+  metaTopLine?: string;
+  metaBottomLine?: string;
 }
 
 class PdfDocBuilder {
@@ -491,6 +503,7 @@ class PdfDocBuilder {
   lang: AppLanguage;
   continuationCup = '';
   continuationEvent = '';
+  centeredHeader = false;
 
   constructor(opts: {
     logoImg: HTMLImageElement | null;
@@ -501,6 +514,7 @@ class PdfDocBuilder {
     lang: AppLanguage;
     continuationCup?: string;
     continuationEvent?: string;
+    centeredHeader?: boolean;
   }) {
     this.logoImg = opts.logoImg;
     this.wordmarkImg = opts.wordmarkImg;
@@ -510,6 +524,7 @@ class PdfDocBuilder {
     this.lang = opts.lang;
     this.continuationCup = opts.continuationCup ?? '';
     this.continuationEvent = opts.continuationEvent ?? opts.t.scorecardTitle;
+    this.centeredHeader = Boolean(opts.centeredHeader);
     this.newPage(false);
   }
 
@@ -716,24 +731,56 @@ class PdfDocBuilder {
     this.drawLogoBox(MARGIN + 10, this.y + 7, 30, 7, 1.2);
     this.drawBrandWordmark(MARGIN + 48, this.y + h / 2, 23);
 
-    // Center: event / report label
-    if (this.continuationEvent) {
-      drawText(ctx, this.continuationEvent, MARGIN + CONTENT_W / 2, this.y + h / 2, {
-        font: `700 12.5px ${FONT_UI}`,
-        color: '#e2e8f0',
-        align: 'center',
-        maxWidth: 260,
-      });
-    }
+    if (this.centeredHeader) {
+      const headerCenterX = MARGIN + CONTENT_W / 2;
+      const centerMaxW = 360;
+      if (this.continuationCup && this.continuationEvent) {
+        drawText(ctx, this.continuationCup, headerCenterX, this.y + 14.5, {
+          font: `700 12px ${FONT_UI}`,
+          color: '#fbbf24',
+          align: 'center',
+          maxWidth: centerMaxW,
+        });
+        drawText(ctx, this.continuationEvent, headerCenterX, this.y + 30.5, {
+          font: `700 12.5px ${FONT_UI}`,
+          color: '#e2e8f0',
+          align: 'center',
+          maxWidth: centerMaxW,
+        });
+      } else if (this.continuationCup || this.continuationEvent) {
+        drawText(
+          ctx,
+          this.continuationEvent || this.continuationCup,
+          headerCenterX,
+          this.y + h / 2,
+          {
+            font: `700 12.5px ${FONT_UI}`,
+            color: '#e2e8f0',
+            align: 'center',
+            maxWidth: centerMaxW,
+          }
+        );
+      }
+    } else {
+      // Center: event / report label
+      if (this.continuationEvent) {
+        drawText(ctx, this.continuationEvent, MARGIN + CONTENT_W / 2, this.y + h / 2, {
+          font: `700 12.5px ${FONT_UI}`,
+          color: '#e2e8f0',
+          align: 'center',
+          maxWidth: 260,
+        });
+      }
 
-    // Right: cup / tournament name
-    if (this.continuationCup) {
-      drawText(ctx, this.continuationCup, PAGE_W - MARGIN - 14, this.y + h / 2, {
-        font: `700 12.5px ${FONT_UI}`,
-        color: '#fbbf24',
-        align: 'right',
-        maxWidth: 210,
-      });
+      // Right: cup / tournament name
+      if (this.continuationCup) {
+        drawText(ctx, this.continuationCup, PAGE_W - MARGIN - 14, this.y + h / 2, {
+          font: `700 12.5px ${FONT_UI}`,
+          color: '#fbbf24',
+          align: 'right',
+          maxWidth: 210,
+        });
+      }
     }
 
     this.y += h + 10;
@@ -810,6 +857,134 @@ class PdfDocBuilder {
     ctx.restore();
 
     const centerY = this.y + h / 2;
+
+    if (this.centeredHeader) {
+      // Symmetric 3-part layout placing both tournament name & match title at exact center
+      const headerCenterX = MARGIN + CONTENT_W / 2;
+      const sideWidth = 202;
+      const leftDividerX = MARGIN + sideWidth;
+      const rightDividerX = PAGE_W - MARGIN - sideWidth;
+
+      // 1. LEFT SECTION: Fixed Logo + Stacked "MSI Cricket Zone" wordmark
+      const logoSize = 56;
+      const logoX = MARGIN + 12;
+      const logoY = this.y + (h - logoSize) / 2;
+      this.drawLogoBox(logoX, logoY, logoSize, 12, 1.5);
+
+      const wmX = logoX + logoSize + 8;
+      const wmTargetH = 40;
+      this.drawBrandWordmark(wmX, centerY, wmTargetH);
+
+      // Symmetric vertical hairlines
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.11)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(leftDividerX, this.y + 16);
+      ctx.lineTo(leftDividerX, this.y + h - 16);
+      ctx.moveTo(rightDividerX, this.y + 16);
+      ctx.lineTo(rightDividerX, this.y + h - 16);
+      ctx.stroke();
+      ctx.restore();
+
+      // 2. CENTER SECTION: Tournament Name + Match Title centered at exact header midpoint
+      const centerMaxW = rightDividerX - leftDividerX - 24;
+      const centerFontFam = this.lang === 'bn' ? FONT_UI : FONT_DISPLAY;
+
+      if (meta.cupName) {
+        this.drawFittedText(meta.cupName, headerCenterX, centerY - 17, {
+          fontFamily: FONT_UI,
+          weight: '700',
+          maxSize: 19,
+          minSize: 12.5,
+          color: '#fbbf24',
+          align: 'center',
+          maxWidth: centerMaxW,
+        });
+        this.drawFittedText(meta.matchType, headerCenterX, centerY + 11, {
+          fontFamily: centerFontFam,
+          weight: '700',
+          maxSize: this.lang === 'bn' ? 18 : 22,
+          minSize: 13.5,
+          color: '#f8fafc',
+          align: 'center',
+          maxWidth: centerMaxW,
+        });
+        const lineGrad = ctx.createLinearGradient(
+          headerCenterX - 54,
+          0,
+          headerCenterX + 54,
+          0
+        );
+        lineGrad.addColorStop(0, 'rgba(16, 185, 129, 0)');
+        lineGrad.addColorStop(0.5, 'rgba(52, 211, 153, 0.85)');
+        lineGrad.addColorStop(1, 'rgba(251, 191, 36, 0)');
+        ctx.save();
+        ctx.fillStyle = lineGrad;
+        ctx.fillRect(headerCenterX - 54, centerY + 26, 108, 2);
+        ctx.restore();
+      } else {
+        this.drawFittedText(meta.matchType, headerCenterX, centerY - 3, {
+          fontFamily: centerFontFam,
+          weight: '700',
+          maxSize: this.lang === 'bn' ? 19 : 23,
+          minSize: 14,
+          color: '#f8fafc',
+          align: 'center',
+          maxWidth: centerMaxW,
+        });
+        const lineGrad = ctx.createLinearGradient(
+          headerCenterX - 54,
+          0,
+          headerCenterX + 54,
+          0
+        );
+        lineGrad.addColorStop(0, 'rgba(16, 185, 129, 0)');
+        lineGrad.addColorStop(0.5, 'rgba(52, 211, 153, 0.85)');
+        lineGrad.addColorStop(1, 'rgba(251, 191, 36, 0)');
+        ctx.save();
+        ctx.fillStyle = lineGrad;
+        ctx.fillRect(headerCenterX - 54, centerY + 13, 108, 2);
+        ctx.restore();
+      }
+
+      // 3. RIGHT SECTION: Overs, Players & Date cleanly stacked
+      const rightX = PAGE_W - MARGIN - 14;
+      const rightMaxW = rightX - rightDividerX - 12;
+      if (meta.metaTopLine && meta.metaBottomLine) {
+        this.drawFittedText(meta.metaTopLine, rightX, centerY - 11, {
+          fontFamily: FONT_UI,
+          weight: '700',
+          maxSize: 12.5,
+          minSize: 9.5,
+          color: '#a7f3d0',
+          align: 'right',
+          maxWidth: rightMaxW,
+        });
+        this.drawFittedText(meta.metaBottomLine, rightX, centerY + 12, {
+          fontFamily: FONT_UI,
+          weight: '600',
+          maxSize: 12.5,
+          minSize: 9.5,
+          color: '#cbd5e1',
+          align: 'right',
+          maxWidth: rightMaxW,
+        });
+      } else {
+        this.drawFittedText(meta.metaLine, rightX, centerY, {
+          fontFamily: FONT_UI,
+          weight: '600',
+          maxSize: 12,
+          minSize: 9,
+          color: '#a7f3d0',
+          align: 'right',
+          maxWidth: rightMaxW,
+        });
+      }
+
+      this.y += h + 10;
+      return;
+    }
 
     // 1. LEFT SECTION: Fixed Logo + Stacked "MSI Cricket Zone" wordmark
     const logoSize = 60;
@@ -1198,41 +1373,47 @@ function drawInningsSection(
     builder.y += 42;
   }
 
-  // Batting Table Header
+  // Batting Table Header (full-width balanced spacing & larger legible typography)
+  const batColR = MARGIN + 412;
+  const batColB = MARGIN + 482;
+  const batCol4 = MARGIN + 550;
+  const batCol6 = MARGIN + 618;
+  const batColSR = MARGIN + CONTENT_W - 14;
+
   const drawBattingHeader = () => {
-    builder.ensureSpace(64);
+    builder.ensureSpace(84);
     const { ctx } = builder.current;
-    fillRoundRect(ctx, MARGIN, builder.y, CONTENT_W, 29, 7, '#15251f');
-    drawText(ctx, t.batterCol, MARGIN + 12, builder.y + 14.5, {
-      font: `700 12px ${FONT_UI}`,
+    fillRoundRect(ctx, MARGIN, builder.y, CONTENT_W, 34, 7, '#15251f');
+    drawText(ctx, t.batterCol, MARGIN + 12, builder.y + 17, {
+      font: `700 13.5px ${FONT_UI}`,
       color: '#cbd5e1',
     });
-    drawText(ctx, 'R', MARGIN + 478, builder.y + 14.5, {
-      font: `700 12px ${FONT_MONO}`,
-      color: '#cbd5e1',
-      align: 'right',
-    });
-    drawText(ctx, 'B', MARGIN + 534, builder.y + 14.5, {
-      font: `700 12px ${FONT_MONO}`,
+    drawText(ctx, 'R', batColR, builder.y + 17, {
+      font: `700 13.5px ${FONT_MONO}`,
       color: '#cbd5e1',
       align: 'right',
     });
-    drawText(ctx, '4s', MARGIN + 590, builder.y + 14.5, {
-      font: `700 12px ${FONT_MONO}`,
+    drawText(ctx, 'B', batColB, builder.y + 17, {
+      font: `700 13.5px ${FONT_MONO}`,
       color: '#cbd5e1',
       align: 'right',
     });
-    drawText(ctx, '6s', MARGIN + 646, builder.y + 14.5, {
-      font: `700 12px ${FONT_MONO}`,
+    drawText(ctx, '4s', batCol4, builder.y + 17, {
+      font: `700 13.5px ${FONT_MONO}`,
       color: '#cbd5e1',
       align: 'right',
     });
-    drawText(ctx, 'SR', MARGIN + CONTENT_W - 12, builder.y + 14.5, {
-      font: `700 12px ${FONT_MONO}`,
+    drawText(ctx, '6s', batCol6, builder.y + 17, {
+      font: `700 13.5px ${FONT_MONO}`,
       color: '#cbd5e1',
       align: 'right',
     });
-    builder.y += 31;
+    drawText(ctx, 'SR', batColSR, builder.y + 17, {
+      font: `700 13.5px ${FONT_MONO}`,
+      color: '#cbd5e1',
+      align: 'right',
+    });
+    builder.y += 36;
   };
 
   drawBattingHeader();
@@ -1240,21 +1421,21 @@ function drawInningsSection(
   inn.battingOrder.forEach((pid, idx) => {
     const stat = inn.batterStats[pid];
     if (!stat) return;
-    if (builder.y + 40 > BODY_MAX_Y) {
+    if (builder.y + 46 > BODY_MAX_Y) {
       builder.newPage(true);
       drawBattingHeader();
     }
     const { ctx } = builder.current;
     const player = getPlayerById(match.teams, pid);
     const rowBg = idx % 2 === 0 ? '#0b1310' : '#101a16';
-    fillRoundRect(ctx, MARGIN, builder.y, CONTENT_W, 38, 6, rowBg);
+    fillRoundRect(ctx, MARGIN, builder.y, CONTENT_W, 44, 6, rowBg);
 
     const customBatterImg = playerImages.get(pid) ?? null;
     drawPlayerThumb(
       ctx,
       MARGIN + 8,
-      builder.y + 5,
-      28,
+      builder.y + 6,
+      32,
       player,
       customBatterImg ?? defaultAvatarImg,
       battingTeam.accent,
@@ -1266,50 +1447,50 @@ function drawInningsSection(
     const displayName = `${player?.name ?? 'Batter'}${
       isPlayerCaptain(battingTeam, pid) ? ' (C)' : ''
     }${pid === inn.strikerId && !inn.isCompleted ? ' ★' : ''}`;
-    drawText(ctx, displayName, MARGIN + 44, builder.y + 13, {
-      font: `700 14px ${FONT_UI}`,
+    drawText(ctx, displayName, MARGIN + 48, builder.y + 15, {
+      font: `700 17px ${FONT_UI}`,
       color: isAtCrease ? '#6ee7b7' : '#ffffff',
-      maxWidth: 360,
+      maxWidth: 320,
     });
-    drawText(ctx, formatDismissalDisplay(stat.dismissalText), MARGIN + 44, builder.y + 28, {
-      font: `500 11px ${FONT_UI}`,
+    drawText(ctx, formatDismissalDisplay(stat.dismissalText), MARGIN + 48, builder.y + 33, {
+      font: `500 12.5px ${FONT_UI}`,
       color: stat.isOut ? '#94a3b8' : '#34d399',
-      maxWidth: 375,
+      maxWidth: 320,
     });
 
-    drawText(ctx, formatLocalizedNumber(stat.runs, lang), MARGIN + 478, builder.y + 19, {
-      font: `700 14.5px ${FONT_MONO}`,
+    drawText(ctx, formatLocalizedNumber(stat.runs, lang), batColR, builder.y + 22, {
+      font: `700 17px ${FONT_MONO}`,
       color: '#ffffff',
       align: 'right',
     });
-    drawText(ctx, formatLocalizedNumber(stat.balls, lang), MARGIN + 534, builder.y + 19, {
-      font: `600 13.5px ${FONT_MONO}`,
+    drawText(ctx, formatLocalizedNumber(stat.balls, lang), batColB, builder.y + 22, {
+      font: `600 16px ${FONT_MONO}`,
       color: '#e2e8f0',
       align: 'right',
     });
-    drawText(ctx, formatLocalizedNumber(stat.fours, lang), MARGIN + 590, builder.y + 19, {
-      font: `600 13.5px ${FONT_MONO}`,
+    drawText(ctx, formatLocalizedNumber(stat.fours, lang), batCol4, builder.y + 22, {
+      font: `600 16px ${FONT_MONO}`,
       color: '#e2e8f0',
       align: 'right',
     });
-    drawText(ctx, formatLocalizedNumber(stat.sixes, lang), MARGIN + 646, builder.y + 19, {
-      font: `600 13.5px ${FONT_MONO}`,
+    drawText(ctx, formatLocalizedNumber(stat.sixes, lang), batCol6, builder.y + 22, {
+      font: `600 16px ${FONT_MONO}`,
       color: '#e2e8f0',
       align: 'right',
     });
     drawText(
       ctx,
       formatLocalizedNumber(calculateStrikeRate(stat.runs, stat.balls), lang),
-      MARGIN + CONTENT_W - 12,
-      builder.y + 19,
+      batColSR,
+      builder.y + 22,
       {
-        font: `700 13px ${FONT_MONO}`,
+        font: `700 16px ${FONT_MONO}`,
         color: '#6ee7b7',
         align: 'right',
       }
     );
 
-    builder.y += 40;
+    builder.y += 46;
   });
 
   // Extras + Did Not Bat + Bench/Extra strip (wrapped cleanly so nothing clips)
@@ -1422,52 +1603,60 @@ function drawInningsSection(
     builder.y += fowH + 8;
   }
 
-  // Bowling Header & Rows
+  // Bowling Header & Rows (full-width balanced spacing & larger legible typography)
+  const bowlColO = MARGIN + 356;
+  const bowlColM = MARGIN + 416;
+  const bowlColR = MARGIN + 480;
+  const bowlColW = MARGIN + 544;
+  const bowlColECO = MARGIN + 632;
+  const bowlColWDNB = MARGIN + CONTENT_W - 14;
+
   const drawBowlingHeader = () => {
-    builder.ensureSpace(64);
+    builder.ensureSpace(82);
     const { ctx } = builder.current;
-    fillRoundRect(ctx, MARGIN, builder.y, CONTENT_W, 29, 7, '#1a2017');
+    fillRoundRect(ctx, MARGIN, builder.y, CONTENT_W, 34, 7, '#1a2017');
     drawText(
       ctx,
       `${t.bowlingCardTitle} (${bowlingTeam.shortName})`,
       MARGIN + 12,
-      builder.y + 14.5,
+      builder.y + 17,
       {
-        font: `700 12px ${FONT_UI}`,
+        font: `700 13px ${FONT_UI}`,
         color: '#fcd34d',
+        maxWidth: 260,
       }
     );
-    drawText(ctx, 'O', MARGIN + 392, builder.y + 14.5, {
-      font: `700 12px ${FONT_MONO}`,
+    drawText(ctx, 'O', bowlColO, builder.y + 17, {
+      font: `700 13.5px ${FONT_MONO}`,
       color: '#cbd5e1',
       align: 'right',
     });
-    drawText(ctx, 'M', MARGIN + 448, builder.y + 14.5, {
-      font: `700 12px ${FONT_MONO}`,
+    drawText(ctx, 'M', bowlColM, builder.y + 17, {
+      font: `700 13.5px ${FONT_MONO}`,
       color: '#cbd5e1',
       align: 'right',
     });
-    drawText(ctx, 'R', MARGIN + 506, builder.y + 14.5, {
-      font: `700 12px ${FONT_MONO}`,
+    drawText(ctx, 'R', bowlColR, builder.y + 17, {
+      font: `700 13.5px ${FONT_MONO}`,
       color: '#cbd5e1',
       align: 'right',
     });
-    drawText(ctx, 'W', MARGIN + 564, builder.y + 14.5, {
-      font: `700 12px ${FONT_MONO}`,
+    drawText(ctx, 'W', bowlColW, builder.y + 17, {
+      font: `700 13.5px ${FONT_MONO}`,
       color: '#cbd5e1',
       align: 'right',
     });
-    drawText(ctx, 'ECO', MARGIN + 638, builder.y + 14.5, {
-      font: `700 12px ${FONT_MONO}`,
+    drawText(ctx, 'ECO', bowlColECO, builder.y + 17, {
+      font: `700 13.5px ${FONT_MONO}`,
       color: '#cbd5e1',
       align: 'right',
     });
-    drawText(ctx, 'WD/NB', MARGIN + CONTENT_W - 12, builder.y + 14.5, {
-      font: `700 12px ${FONT_MONO}`,
+    drawText(ctx, 'WD/NB', bowlColWDNB, builder.y + 17, {
+      font: `700 13.5px ${FONT_MONO}`,
       color: '#cbd5e1',
       align: 'right',
     });
-    builder.y += 31;
+    builder.y += 36;
   };
 
   drawBowlingHeader();
@@ -1475,39 +1664,39 @@ function drawInningsSection(
   if (inn.bowlerOrder.length === 0) {
     const activeBowler = getPlayerById(match.teams, inn.currentBowlerId);
     const { ctx } = builder.current;
-    fillRoundRect(ctx, MARGIN, builder.y, CONTENT_W, 34, 6, '#0b1310');
+    fillRoundRect(ctx, MARGIN, builder.y, CONTENT_W, 40, 6, '#0b1310');
     drawText(
       ctx,
       activeBowler
         ? `${t.openingBowlerLabel}: ${activeBowler.name} (0.0 ${t.oversUnit})`
         : t.notSelected,
       MARGIN + 12,
-      builder.y + 17,
+      builder.y + 20,
       {
-        font: `600 12.5px ${FONT_UI}`,
+        font: `600 14px ${FONT_UI}`,
         color: '#cbd5e1',
       }
     );
-    builder.y += 38;
+    builder.y += 44;
   } else {
     inn.bowlerOrder.forEach((bid, idx) => {
       const stat = inn.bowlerStats[bid];
       if (!stat) return;
-      if (builder.y + 38 > BODY_MAX_Y) {
+      if (builder.y + 44 > BODY_MAX_Y) {
         builder.newPage(true);
         drawBowlingHeader();
       }
       const { ctx } = builder.current;
       const bowler = getPlayerById(match.teams, bid);
       const rowBg = idx % 2 === 0 ? '#0b1310' : '#101a16';
-      fillRoundRect(ctx, MARGIN, builder.y, CONTENT_W, 36, 6, rowBg);
+      fillRoundRect(ctx, MARGIN, builder.y, CONTENT_W, 42, 6, rowBg);
 
       const customBowlerImg = playerImages.get(bid) ?? null;
       drawPlayerThumb(
         ctx,
         MARGIN + 8,
-        builder.y + 5,
-        26,
+        builder.y + 6,
+        30,
         bowler,
         customBowlerImg ?? defaultAvatarImg,
         bowlingTeam.accent,
@@ -1516,21 +1705,21 @@ function drawInningsSection(
       drawText(
         ctx,
         `${bowler?.name ?? 'Bowler'}${isPlayerCaptain(bowlingTeam, bid) ? ' (C)' : ''}`,
-        MARGIN + 42,
-        builder.y + 18,
+        MARGIN + 46,
+        builder.y + 21,
         {
-          font: `700 14px ${FONT_UI}`,
+          font: `700 17px ${FONT_UI}`,
           color: '#ffffff',
-          maxWidth: 295,
+          maxWidth: 258,
         }
       );
       drawText(
         ctx,
         formatOversNum(stat.ballsBowled, lang),
-        MARGIN + 392,
-        builder.y + 18,
+        bowlColO,
+        builder.y + 21,
         {
-          font: `600 13.5px ${FONT_MONO}`,
+          font: `600 16px ${FONT_MONO}`,
           color: '#f1f5f9',
           align: 'right',
         }
@@ -1538,10 +1727,10 @@ function drawInningsSection(
       drawText(
         ctx,
         formatLocalizedNumber(stat.maidens, lang),
-        MARGIN + 448,
-        builder.y + 18,
+        bowlColM,
+        builder.y + 21,
         {
-          font: `600 13.5px ${FONT_MONO}`,
+          font: `600 16px ${FONT_MONO}`,
           color: '#cbd5e1',
           align: 'right',
         }
@@ -1549,10 +1738,10 @@ function drawInningsSection(
       drawText(
         ctx,
         formatLocalizedNumber(stat.runsConceded, lang),
-        MARGIN + 506,
-        builder.y + 18,
+        bowlColR,
+        builder.y + 21,
         {
-          font: `600 13.5px ${FONT_MONO}`,
+          font: `600 16px ${FONT_MONO}`,
           color: '#e2e8f0',
           align: 'right',
         }
@@ -1560,10 +1749,10 @@ function drawInningsSection(
       drawText(
         ctx,
         formatLocalizedNumber(stat.wickets, lang),
-        MARGIN + 564,
-        builder.y + 18,
+        bowlColW,
+        builder.y + 21,
         {
-          font: `700 14.5px ${FONT_MONO}`,
+          font: `700 17px ${FONT_MONO}`,
           color: '#fbbf24',
           align: 'right',
         }
@@ -1574,10 +1763,10 @@ function drawInningsSection(
           calculateEconomy(stat.runsConceded, stat.ballsBowled),
           lang
         ),
-        MARGIN + 638,
-        builder.y + 18,
+        bowlColECO,
+        builder.y + 21,
         {
-          font: `700 13px ${FONT_MONO}`,
+          font: `700 16px ${FONT_MONO}`,
           color: '#6ee7b7',
           align: 'right',
         }
@@ -1585,15 +1774,15 @@ function drawInningsSection(
       drawText(
         ctx,
         `${formatLocalizedNumber(stat.wides, lang)}/${formatLocalizedNumber(stat.noBalls, lang)}`,
-        MARGIN + CONTENT_W - 12,
-        builder.y + 18,
+        bowlColWDNB,
+        builder.y + 21,
         {
-          font: `600 12.5px ${FONT_MONO}`,
+          font: `600 15px ${FONT_MONO}`,
           color: '#cbd5e1',
           align: 'right',
         }
       );
-      builder.y += 38;
+      builder.y += 44;
     });
   }
 
@@ -1737,7 +1926,8 @@ export async function exportMatchScorecardPdf(
   ]);
 
   const playerImages = new Map<string, HTMLImageElement | null>(loadedPlayers);
-  const { cupName, matchType, metaLine } = parseMatchHeaderMeta(match, t, lang);
+  const { cupName, matchType, metaLine, metaTopLine, metaBottomLine } =
+    parseMatchHeaderMeta(match, t, lang);
 
   const builder = new PdfDocBuilder({
     logoImg,
@@ -1748,12 +1938,15 @@ export async function exportMatchScorecardPdf(
     lang,
     continuationCup: cupName,
     continuationEvent: matchType,
+    centeredHeader: true,
   });
 
   builder.drawHeroBanner({
     cupName,
     matchType,
     metaLine,
+    metaTopLine,
+    metaBottomLine,
   });
 
   drawMatchTeamSummaryCards(builder, match, t);
@@ -1769,6 +1962,8 @@ export async function exportMatchScorecardPdf(
     );
   }
   if (match.innings[1]) {
+    // 2nd Innings always begins cleanly at the top of a fresh page
+    builder.newPage(true);
     drawInningsSection(
       builder,
       match,
