@@ -971,7 +971,25 @@ export function swapStrikeManually(match: MatchState): MatchState {
   return cloned;
 }
 
+export function getBowlerCompletedOvers(
+  inn: InningsState,
+  bowlerId: string
+): number {
+  const ballsBowled = inn.bowlerStats[bowlerId]?.ballsBowled ?? 0;
+  return Math.floor(ballsBowled / 6);
+}
+
 export function setCurrentBowler(match: MatchState, bowlerId: string): MatchState {
+  const currentInn = match.innings[match.currentInningsIndex];
+  if (!currentInn) return match;
+  const maxLimit = match.rules.maxOversPerBowler;
+  if (
+    typeof maxLimit === 'number' &&
+    maxLimit > 0 &&
+    getBowlerCompletedOvers(currentInn, bowlerId) >= maxLimit
+  ) {
+    return match;
+  }
   const cloned: MatchState = JSON.parse(JSON.stringify(match));
   const inn = cloned.innings[cloned.currentInningsIndex];
   if (!inn) return match;

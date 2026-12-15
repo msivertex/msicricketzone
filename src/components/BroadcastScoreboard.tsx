@@ -144,6 +144,11 @@ export function BroadcastScoreboard({
         {/* Team + Big Score (compact single horizontal row on mobile) */}
         <div className="lg:col-span-7 flex items-center justify-between gap-2 sm:gap-4 min-w-0">
           <div className="min-w-0">
+            {match.tournamentName?.trim() && (
+              <div className="text-[10px] sm:text-xs font-semibold text-amber-300/90 truncate leading-tight mb-0.5">
+                {match.tournamentName.trim()}
+              </div>
+            )}
             <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
               <span className="font-mono-num text-[10px] sm:text-xs font-bold px-1.5 sm:px-2 py-0.5 rounded bg-white/10 text-slate-200 shrink-0">
                 {battingTeam.shortName}

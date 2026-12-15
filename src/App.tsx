@@ -780,8 +780,24 @@ function ScorerApp() {
     });
   };
 
+  const handleUpdateTournamentName = (name: string) => {
+    const trimmedMax = name.slice(0, 100);
+    setWorkspace((prev) => {
+      const nextMatch: MatchState = {
+        ...prev.match,
+        tournamentName: trimmedMax.length > 0 ? trimmedMax : undefined,
+      };
+      return {
+        ...prev,
+        match: nextMatch,
+        matchHistory: upsertMatchInHistory(prev.matchHistory, nextMatch),
+      };
+    });
+  };
+
   const handleCreateNewMatch = (params: {
     title: string;
+    tournamentName?: string;
     oversLimit: number;
     playersPerSide: number;
     teams: [Team, Team];
@@ -797,6 +813,7 @@ function ScorerApp() {
       const nextMatch: MatchState = {
         id: newId,
         title: params.title,
+        ...(params.tournamentName ? { tournamentName: params.tournamentName } : {}),
         status: 'live',
         rules: {
           ...prev.match.rules,
@@ -1318,6 +1335,7 @@ function ScorerApp() {
             onManualSync={handleManualSync}
             onSignOut={handleSignOut}
             onUpdateRules={handleUpdateRules}
+            onUpdateTournamentName={handleUpdateTournamentName}
             onOpenNewMatch={() => setNewMatchModalOpen(true)}
             onResetDemo={handleResetDemo}
             onExportBackup={handleExportBackup}
@@ -1394,6 +1412,7 @@ function ScorerApp() {
       {bowlerModalMode && (
         <BowlerSelectorModal
           match={match}
+          language={language}
           t={t}
           isEndOfOver={bowlerModalMode === 'end_of_over'}
           onClose={() => setBowlerModalMode(null)}

@@ -1,10 +1,15 @@
 import { X } from 'lucide-react';
-import { Translations } from '../i18n/translations';
+import {
+  AppLanguage,
+  formatBowlerLimitReached,
+  Translations,
+} from '../i18n/translations';
 import { MatchState } from '../types/cricket';
 import {
   calculateEconomy,
   formatOvers,
   getActivePlayingPlayers,
+  getBowlerCompletedOvers,
   getTeamById,
   isPlayerCaptain,
 } from '../utils/cricketEngine';
@@ -13,6 +18,7 @@ import { PlayerAvatar } from './PlayerAvatar';
 
 interface BowlerSelectorModalProps {
   match: MatchState;
+  language: AppLanguage;
   t: Translations;
   isEndOfOver: boolean;
   onClose: () => void;
@@ -21,6 +27,7 @@ interface BowlerSelectorModalProps {
 
 export function BowlerSelectorModal({
   match,
+  language,
   t,
   isEndOfOver,
   onClose,
@@ -80,13 +87,22 @@ export function BowlerSelectorModal({
           {eligibleBowlers.map((p) => {
             const stat = inn.bowlerStats[p.id];
             const isRestricted = restrictedBowlerId === p.id;
+            const maxOversLimit =
+              typeof match.rules.maxOversPerBowler === 'number' &&
+              match.rules.maxOversPerBowler > 0
+                ? match.rules.maxOversPerBowler
+                : null;
+            const completedOversBowled = getBowlerCompletedOvers(inn, p.id);
+            const isLimitReached =
+              maxOversLimit !== null && completedOversBowled >= maxOversLimit;
+            const isDisabled = isRestricted || isLimitReached;
             const isCurrent = !isEndOfOver && inn.currentBowlerId === p.id;
 
             return (
               <button
                 key={p.id}
                 type="button"
-                disabled={isRestricted}
+                disabled={isDisabled}
                 onClick={() => onSelectBowler(p.id)}
                 className={`w-full min-h-[60px] p-3 rounded-xl border flex items-center justify-between gap-3 text-left transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                   isCurrent
@@ -113,7 +129,15 @@ export function BowlerSelectorModal({
                 </div>
 
                 <div className="text-right shrink-0">
-                  {isRestricted ? (
+                  {isLimitReached && maxOversLimit !== null ? (
+                    <span className="text-[11px] font-semibold text-rose-400">
+                      {formatBowlerLimitReached(
+                        completedOversBowled,
+                        maxOversLimit,
+                        language
+                      )}
+                    </span>
+                  ) : isRestricted ? (
                     <span className="text-[11px] font-medium text-amber-400">
                       {t.bowledLastOver}
                     </span>

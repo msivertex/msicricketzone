@@ -56,6 +56,7 @@ export interface MatchRules {
   noBallExtraRun: boolean;
   autoRotateStrike: boolean;
   freeHitOnNoBall?: boolean;
+  maxOversPerBowler?: number | null;
 }
 
 export interface DeliveryEvent {
@@ -161,6 +162,7 @@ export interface MatchSnapshot {
 export interface MatchState extends MatchSnapshot {
   id: string;
   title: string;
+  tournamentName?: string;
   rules: MatchRules;
   teams: [Team, Team];
   toss?: MatchToss | null;

@@ -1,5 +1,9 @@
 import { jsPDF } from 'jspdf';
-import { BRAND_LOGO_URL, BRAND_WORDMARK_URL } from '../constants/brand';
+import {
+  BRAND_LOGO_URL,
+  BRAND_WORDMARK_URL,
+  DEFAULT_PLAYER_AVATAR_URL,
+} from '../constants/brand';
 import {
   AppLanguage,
   formatLocalizedNumber,
@@ -363,12 +367,23 @@ function drawPlayerThumb(
   size: number,
   player: Player | undefined,
   img: HTMLImageElement | null,
-  accent: 'emerald' | 'amber'
+  accent: 'emerald' | 'amber',
+  isDefaultAvatar = false
 ) {
   if (img) {
-    drawCoverImage(ctx, img, x, y, size, size, size * 0.28, true);
+    const radius = size * 0.5;
+    if (isDefaultAvatar) {
+      const pad = size * 0.025;
+      ctx.save();
+      roundRectPath(ctx, x, y, size, size, radius);
+      ctx.clip();
+      ctx.drawImage(img, x - pad, y - pad, size + pad * 2, size + pad * 2);
+      ctx.restore();
+    } else {
+      drawCoverImage(ctx, img, x, y, size, size, radius, true);
+    }
     ctx.save();
-    roundRectPath(ctx, x, y, size, size, size * 0.28);
+    roundRectPath(ctx, x, y, size, size, radius);
     ctx.strokeStyle =
       accent === 'amber'
         ? 'rgba(245, 158, 11, 0.6)'
@@ -1128,6 +1143,7 @@ function drawInningsSection(
   match: MatchState,
   inn: InningsState,
   playerImages: Map<string, HTMLImageElement | null>,
+  defaultAvatarImg: HTMLImageElement | null,
   t: Translations
 ) {
   const { lang } = builder;
@@ -1233,14 +1249,16 @@ function drawInningsSection(
     const rowBg = idx % 2 === 0 ? '#0b1310' : '#101a16';
     fillRoundRect(ctx, MARGIN, builder.y, CONTENT_W, 38, 6, rowBg);
 
+    const customBatterImg = playerImages.get(pid) ?? null;
     drawPlayerThumb(
       ctx,
       MARGIN + 8,
       builder.y + 5,
       28,
       player,
-      playerImages.get(pid) ?? null,
-      battingTeam.accent
+      customBatterImg ?? defaultAvatarImg,
+      battingTeam.accent,
+      !customBatterImg && Boolean(defaultAvatarImg)
     );
 
     const isAtCrease =
@@ -1484,14 +1502,16 @@ function drawInningsSection(
       const rowBg = idx % 2 === 0 ? '#0b1310' : '#101a16';
       fillRoundRect(ctx, MARGIN, builder.y, CONTENT_W, 36, 6, rowBg);
 
+      const customBowlerImg = playerImages.get(bid) ?? null;
       drawPlayerThumb(
         ctx,
         MARGIN + 8,
         builder.y + 5,
         26,
         bowler,
-        playerImages.get(bid) ?? null,
-        bowlingTeam.accent
+        customBowlerImg ?? defaultAvatarImg,
+        bowlingTeam.accent,
+        !customBowlerImg && Boolean(defaultAvatarImg)
       );
       drawText(
         ctx,
@@ -1696,18 +1716,25 @@ export async function exportMatchScorecardPdf(
     inn.bowlerOrder.forEach((id) => playerIds.add(id));
   }
 
-  const [logoImg, wordmarkImg, logoAsset, wordmarkAsset, ...loadedPlayers] =
-    await Promise.all([
-      loadImageSafe(BRAND_LOGO_URL),
-      loadImageSafe(BRAND_WORDMARK_URL),
-      loadNativePngAsset(BRAND_LOGO_URL, 'msi-logo'),
-      loadNativePngAsset(BRAND_WORDMARK_URL, 'msi-wordmark'),
-      ...Array.from(playerIds).map(async (pid) => {
-        const p = getPlayerById(match.teams, pid);
-        const img = p?.photoUrl ? await loadImageSafe(p.photoUrl) : null;
-        return [pid, img] as const;
-      }),
-    ]);
+  const [
+    logoImg,
+    wordmarkImg,
+    logoAsset,
+    wordmarkAsset,
+    defaultAvatarImg,
+    ...loadedPlayers
+  ] = await Promise.all([
+    loadImageSafe(BRAND_LOGO_URL),
+    loadImageSafe(BRAND_WORDMARK_URL),
+    loadNativePngAsset(BRAND_LOGO_URL, 'msi-logo'),
+    loadNativePngAsset(BRAND_WORDMARK_URL, 'msi-wordmark'),
+    loadImageSafe(DEFAULT_PLAYER_AVATAR_URL),
+    ...Array.from(playerIds).map(async (pid) => {
+      const p = getPlayerById(match.teams, pid);
+      const img = p?.photoUrl ? await loadImageSafe(p.photoUrl) : null;
+      return [pid, img] as const;
+    }),
+  ]);
 
   const playerImages = new Map<string, HTMLImageElement | null>(loadedPlayers);
   const { cupName, matchType, metaLine } = parseMatchHeaderMeta(match, t, lang);
@@ -1732,10 +1759,24 @@ export async function exportMatchScorecardPdf(
   drawMatchTeamSummaryCards(builder, match, t);
 
   if (match.innings[0]) {
-    drawInningsSection(builder, match, match.innings[0], playerImages, t);
+    drawInningsSection(
+      builder,
+      match,
+      match.innings[0],
+      playerImages,
+      defaultAvatarImg,
+      t
+    );
   }
   if (match.innings[1]) {
-    drawInningsSection(builder, match, match.innings[1], playerImages, t);
+    drawInningsSection(
+      builder,
+      match,
+      match.innings[1],
+      playerImages,
+      defaultAvatarImg,
+      t
+    );
   }
 
   const safeTitle = (match.title || 'match-scorecard')
@@ -1773,14 +1814,21 @@ export async function exportPlayerProfilePdf(params: {
   await ensureFontsLoaded();
   const lang = detectLanguage(t);
 
-  const [logoImg, wordmarkImg, logoAsset, wordmarkAsset, playerImg] =
-    await Promise.all([
-      loadImageSafe(BRAND_LOGO_URL),
-      loadImageSafe(BRAND_WORDMARK_URL),
-      loadNativePngAsset(BRAND_LOGO_URL, 'msi-logo'),
-      loadNativePngAsset(BRAND_WORDMARK_URL, 'msi-wordmark'),
-      player.photoUrl ? loadImageSafe(player.photoUrl) : Promise.resolve(null),
-    ]);
+  const [
+    logoImg,
+    wordmarkImg,
+    logoAsset,
+    wordmarkAsset,
+    defaultAvatarImg,
+    playerImg,
+  ] = await Promise.all([
+    loadImageSafe(BRAND_LOGO_URL),
+    loadImageSafe(BRAND_WORDMARK_URL),
+    loadNativePngAsset(BRAND_LOGO_URL, 'msi-logo'),
+    loadNativePngAsset(BRAND_WORDMARK_URL, 'msi-wordmark'),
+    loadImageSafe(DEFAULT_PLAYER_AVATAR_URL),
+    player.photoUrl ? loadImageSafe(player.photoUrl) : Promise.resolve(null),
+  ]);
 
   const breakdown = getPlayerDetailedBreakdown(matches, player.id);
   const { tournamentWise } = breakdown;
@@ -1866,8 +1914,9 @@ export async function exportPlayerProfilePdf(params: {
       builder.y + 11,
       82,
       player,
-      playerImg,
-      team.accent
+      playerImg ?? defaultAvatarImg,
+      team.accent,
+      !playerImg && Boolean(defaultAvatarImg)
     );
 
     const px = MARGIN + 112;

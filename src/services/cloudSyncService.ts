@@ -311,7 +311,18 @@ export async function saveMatchToCloud(uid: string, match: MatchState): Promise<
     noBallExtraRun: Boolean(match.rules.noBallExtraRun),
     autoRotateStrike: Boolean(match.rules.autoRotateStrike),
     freeHitOnNoBall: Boolean(match.rules.freeHitOnNoBall),
+    maxOversPerBowler:
+      typeof match.rules.maxOversPerBowler === 'number' &&
+      Number.isInteger(match.rules.maxOversPerBowler) &&
+      match.rules.maxOversPerBowler >= 1 &&
+      match.rules.maxOversPerBowler <= 5
+        ? match.rules.maxOversPerBowler
+        : null,
   };
+  const safeTournamentName =
+    typeof match.tournamentName === 'string' && match.tournamentName.trim()
+      ? match.tournamentName.trim().slice(0, 100)
+      : null;
   const safeToss = match.toss ? stripUndefinedDeep(match.toss) : null;
 
   try {
@@ -330,6 +341,7 @@ export async function saveMatchToCloud(uid: string, match: MatchState): Promise<
         id: matchId,
         ownerId: uid,
         title: (match.title || 'MSI Match').slice(0, 150),
+        tournamentName: safeTournamentName,
         status: match.status,
         rules: safeRules,
         teams: cleanTeams,
@@ -349,6 +361,7 @@ export async function saveMatchToCloud(uid: string, match: MatchState): Promise<
       knownMatchDocs.add(path);
       await updateDoc(ref, {
         title: (match.title || 'MSI Match').slice(0, 150),
+        tournamentName: safeTournamentName,
         status: match.status,
         rules: safeRules,
         teams: cleanTeams,
@@ -405,6 +418,9 @@ export async function loadCloudMatches(uid: string): Promise<MatchState[]> {
         list.push({
           id: d.id,
           title: d.title,
+          ...(typeof d.tournamentName === 'string' && d.tournamentName.trim()
+            ? { tournamentName: d.tournamentName.trim() }
+            : {}),
           status: d.status,
           rules: d.rules,
           teams: d.teams as [Team, Team],

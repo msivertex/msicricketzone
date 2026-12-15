@@ -46,6 +46,7 @@ export interface LiveSharePayload {
   ownerId: string;
   matchId: string;
   title: string;
+  tournamentName?: string | null;
   status: 'live' | 'innings_break' | 'completed';
   oversLimit: number;
   target: number | null;
@@ -140,16 +141,23 @@ export function buildLiveShareUrl(shareId: string): string {
 export function buildLiveShareMessage(match: MatchState, url?: string): string {
   const inn = match.innings[match.currentInningsIndex];
   if (!inn) {
-    return url ? `${match.title}\n${url}` : match.title;
+    const cleanTourney = match.tournamentName?.trim();
+    const header = cleanTourney ? `${cleanTourney}\n${match.title}` : match.title;
+    return url ? `${header}\n${url}` : header;
   }
   const battingTeam = getTeamById(match.teams, inn.battingTeamId);
   const bowlingTeam = getTeamById(match.teams, inn.bowlingTeamId);
   const oversStr = `${formatOvers(inn.legalBalls)}/${match.rules.oversLimit}.0`;
 
-  const lines: string[] = [
+  const cleanTourney = match.tournamentName?.trim();
+  const lines: string[] = [];
+  if (cleanTourney) {
+    lines.push(`🏆 ${cleanTourney}`);
+  }
+  lines.push(
     `🏏 ${match.title}`,
-    `${battingTeam.name}: ${inn.runs}/${inn.wickets} (${oversStr} ov) vs ${bowlingTeam.name}`,
-  ];
+    `${battingTeam.name}: ${inn.runs}/${inn.wickets} (${oversStr} ov) vs ${bowlingTeam.name}`
+  );
 
   if (match.status === 'completed') {
     const cleanResult = formatMatchResultDisplay(match);
@@ -296,6 +304,9 @@ function buildLiveSharePayload(
     ownerId: sanitizeId(uid),
     matchId: sanitizeId(match.id),
     title: safeStr(match.title, 'MSI Cricket Match', 150),
+    tournamentName: match.tournamentName?.trim()
+      ? match.tournamentName.trim().slice(0, 100)
+      : null,
     status: match.status,
     oversLimit,
     target:

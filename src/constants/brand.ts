@@ -4,3 +4,6 @@ export const BRAND_LOGO_URL =
 export const BRAND_WORDMARK_URL = '/brand-wordmark.png';
 
 export const BRAND_NAME = 'MSI Cricket Zone';
+
+export const DEFAULT_PLAYER_AVATAR_URL =
+  '/assets/aistudio/default-player_c9b63c5d.png';

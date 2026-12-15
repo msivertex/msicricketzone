@@ -86,22 +86,24 @@ service cloud.firestore {
 
     function isValidMatch(data, userId, matchId) {
       return data.keys().hasAll(['id', 'ownerId', 'title', 'status', 'rules', 'teams', 'currentInningsIndex', 'innings', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['id', 'ownerId', 'title', 'status', 'rules', 'teams', 'currentInningsIndex', 'innings', 'target', 'resultText', 'toss', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'title', 'tournamentName', 'status', 'rules', 'teams', 'currentInningsIndex', 'innings', 'target', 'resultText', 'toss', 'createdAt', 'updatedAt'])
         && isValidId(data.id)
         && data.id == matchId
         && isValidId(data.ownerId)
         && data.ownerId == userId
         && data.title is string && data.title.size() >= 1 && data.title.size() <= 150
+        && (!('tournamentName' in data) || data.tournamentName == null || (data.tournamentName is string && data.tournamentName.size() <= 100))
         && data.status in ['live', 'innings_break', 'completed']
         && data.rules is map
         && data.rules.keys().hasAll(['oversLimit', 'playersPerSide', 'wideExtraRun', 'noBallExtraRun', 'autoRotateStrike'])
-        && data.rules.keys().hasOnly(['oversLimit', 'playersPerSide', 'wideExtraRun', 'noBallExtraRun', 'autoRotateStrike', 'freeHitOnNoBall'])
+        && data.rules.keys().hasOnly(['oversLimit', 'playersPerSide', 'wideExtraRun', 'noBallExtraRun', 'autoRotateStrike', 'freeHitOnNoBall', 'maxOversPerBowler'])
         && data.rules.oversLimit is int && data.rules.oversLimit >= 1 && data.rules.oversLimit <= 50
         && data.rules.playersPerSide is int && data.rules.playersPerSide >= 2 && data.rules.playersPerSide <= 15
         && data.rules.wideExtraRun is bool
         && data.rules.noBallExtraRun is bool
         && data.rules.autoRotateStrike is bool
         && (!('freeHitOnNoBall' in data.rules) || data.rules.freeHitOnNoBall is bool)
+        && (!('maxOversPerBowler' in data.rules) || data.rules.maxOversPerBowler == null || (data.rules.maxOversPerBowler is int && data.rules.maxOversPerBowler >= 1 && data.rules.maxOversPerBowler <= 5))
         && data.teams is list && data.teams.size() == 2
         && data.currentInningsIndex is int && (data.currentInningsIndex == 0 || data.currentInningsIndex == 1)
         && data.innings is list && data.innings.size() >= 1 && data.innings.size() <= 2
@@ -151,7 +153,7 @@ service cloud.firestore {
           'thisOver', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'shareId', 'ownerId', 'matchId', 'title', 'status', 'oversLimit', 'target', 'resultText',
+          'shareId', 'ownerId', 'matchId', 'title', 'tournamentName', 'status', 'oversLimit', 'target', 'resultText',
           'currentInningsNumber', 'battingTeamName', 'battingTeamShort', 'battingTeamAccent',
           'bowlingTeamName', 'bowlingTeamShort', 'runs', 'wickets', 'legalBalls',
           'crr', 'rrr', 'extrasTotal', 'isFreeHit', 'firstInningsSummary',
@@ -164,6 +166,7 @@ service cloud.firestore {
         && isValidId(data.ownerId)
         && isValidId(data.matchId)
         && data.title is string && data.title.size() >= 1 && data.title.size() <= 150
+        && (!('tournamentName' in data) || data.tournamentName == null || (data.tournamentName is string && data.tournamentName.size() <= 100))
         && data.status in ['live', 'innings_break', 'completed']
         && data.oversLimit is int && data.oversLimit >= 1 && data.oversLimit <= 50
         && (!('target' in data) || data.target == null || (data.target is int && data.target >= 0 && data.target <= 5000))
@@ -287,8 +290,8 @@ service cloud.firestore {
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
           && (
-            (incoming().diff(existing()).affectedKeys().hasOnly(['title', 'rules', 'teams', 'toss', 'updatedAt'])) ||
-            (incoming().diff(existing()).affectedKeys().hasOnly(['title', 'status', 'rules', 'teams', 'currentInningsIndex', 'innings', 'target', 'resultText', 'toss', 'updatedAt']))
+            (incoming().diff(existing()).affectedKeys().hasOnly(['title', 'tournamentName', 'rules', 'teams', 'toss', 'updatedAt'])) ||
+            (incoming().diff(existing()).affectedKeys().hasOnly(['title', 'tournamentName', 'status', 'rules', 'teams', 'currentInningsIndex', 'innings', 'target', 'resultText', 'toss', 'updatedAt']))
           );
 
         allow delete: if isValidId(userId) && isValidId(matchId) && isVerifiedOwner(userId);

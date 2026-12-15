@@ -27,6 +27,7 @@ interface NewMatchModalProps {
   onClose: () => void;
   onCreateMatch: (params: {
     title: string;
+    tournamentName?: string;
     oversLimit: number;
     playersPerSide: number;
     teams: [Team, Team];
@@ -68,7 +69,7 @@ export function NewMatchModal({
   const [step, setStep] = useState<WizardStep>('squads');
   const [checklistOpen, setChecklistOpen] = useState(false);
 
-  const [tournament, setTournament] = useState('MSI Daily Cup');
+  const [tournament, setTournament] = useState('');
   const [title, setTitle] = useState(`Friendly Match · T${currentRules.oversLimit}`);
   const [oversLimit, setOversLimit] = useState(currentRules.oversLimit);
   const [customOpen, setCustomOpen] = useState(false);
@@ -283,9 +284,8 @@ export function NewMatchModal({
 
   const handleFinalStart = () => {
     if (!canStart) return;
-    const cleanTourney = tournament.trim();
+    const cleanTourney = tournament.trim().slice(0, 100);
     const cleanMatch = title.trim() || `${oversLimit} ${t.oversUnit}`;
-    const fullTitle = cleanTourney ? `${cleanTourney} — ${cleanMatch}` : cleanMatch;
     const playersPerSide = Math.max(
       draft1.playingSize,
       draft2.playingSize,
@@ -293,7 +293,8 @@ export function NewMatchModal({
       bowlPlayingPlayers.length
     );
     onCreateMatch({
-      title: fullTitle,
+      title: cleanMatch,
+      tournamentName: cleanTourney || undefined,
       oversLimit,
       playersPerSide: Math.max(6, Math.min(15, playersPerSide)),
       teams: [builtTeam1, builtTeam2],
@@ -370,15 +371,16 @@ export function NewMatchModal({
             <>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                    {t.tournamentLabel}
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5 bn-text">
+                    {t.tournamentNameLabel}
                   </label>
                   <input
                     type="text"
+                    maxLength={100}
                     value={tournament}
                     onChange={(e) => setTournament(e.target.value)}
-                    placeholder="MSI Daily Cup"
-                    className="w-full min-h-[42px] rounded-xl bg-[#15201c] border border-white/15 px-3 text-sm text-white focus:outline-none focus:border-emerald-400"
+                    placeholder={t.tournamentNamePlaceholder}
+                    className="w-full min-h-[42px] rounded-xl bg-[#15201c] border border-white/15 px-3 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-emerald-400"
                   />
                 </div>
                 <div>

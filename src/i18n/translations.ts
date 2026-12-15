@@ -373,6 +373,12 @@ export interface Translations {
   welcomeSubtitle: string;
   continueAsGuest: string;
   welcomeOfflineNote: string;
+  tournamentNameLabel: string;
+  tournamentNamePlaceholder: string;
+  tournamentNameHint: string;
+  maxOversPerBowlerLabel: string;
+  noLimitLabel: string;
+  maxOversPerBowlerHint: string;
 }
 
 const RAW_DICTIONARY: Record<keyof Translations, [string, string]> = {
@@ -987,6 +993,18 @@ const RAW_DICTIONARY: Record<keyof Translations, [string, string]> = {
     'Works offline — sign in later anytime to sync your data',
     'অফলাইনেও চলে — যেকোনো সময় পরে সাইন ইন করে ডেটা সিঙ্ক করুন',
   ],
+  tournamentNameLabel: ['Tournament Name', 'টুর্নামেন্টের নাম'],
+  tournamentNamePlaceholder: ['e.g. MSI Daily Cup', 'যেমন: MSI Daily Cup'],
+  tournamentNameHint: [
+    'Optional — shown on live scoreboard, History, and shared links.',
+    'ঐচ্ছিক — লাইভ স্কোরবোর্ড, ইতিহাস ও শেয়ার লিংকে দেখা যাবে।',
+  ],
+  maxOversPerBowlerLabel: ['Max Overs per Bowler', 'প্রতি বোলারের সর্বোচ্চ ওভার'],
+  noLimitLabel: ['No limit', 'সীমা নেই'],
+  maxOversPerBowlerHint: [
+    'Blocks a bowler from bowling again in the same innings once they complete this many overs.',
+    'একজন বোলার এই সংখ্যক ওভার সম্পন্ন করলে একই ইনিংসে আর বল করতে পারবেন না।',
+  ],
 };
 
 const BANGLA_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
@@ -1020,6 +1038,20 @@ export function formatSquadShortfallWarning(
   }
   const playerWord = actualCount === 1 ? 'player' : 'players';
   return `${teamName} has ${actualCount} ${playerWord}, ${requiredCount} selected — add ${missing} more`;
+}
+
+export function formatBowlerLimitReached(
+  completedOvers: number,
+  limit: number,
+  lang: AppLanguage
+): string {
+  const bowledStr = formatLocalizedNumber(completedOvers, lang);
+  const limitStr = formatLocalizedNumber(limit, lang);
+  if (lang === 'bn') {
+    return `সীমা পূর্ণ (${bowledStr}/${limitStr} ওভার)`;
+  }
+  const overWord = limit === 1 ? 'over' : 'overs';
+  return `Limit reached (${bowledStr}/${limitStr} ${overWord})`;
 }
 
 export function getTranslations(lang: AppLanguage): Translations {

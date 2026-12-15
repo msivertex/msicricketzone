@@ -169,6 +169,10 @@
           "minLength": 1,
           "maxLength": 150
         },
+        "tournamentName": {
+          "type": "string",
+          "maxLength": 100
+        },
         "status": {
           "type": "string",
           "enum": ["live", "innings_break", "completed"]
@@ -230,6 +234,10 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 150
+        },
+        "tournamentName": {
+          "type": "string",
+          "maxLength": 100
         },
         "status": {
           "type": "string",

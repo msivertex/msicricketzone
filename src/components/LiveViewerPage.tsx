@@ -183,6 +183,11 @@ export function LiveViewerPage({ shareId }: LiveViewerPageProps) {
 
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
+                  {data.tournamentName?.trim() && (
+                    <div className="text-[11px] sm:text-xs font-semibold text-amber-300/90 truncate leading-tight mb-0.5">
+                      {data.tournamentName.trim()}
+                    </div>
+                  )}
                   <div className="flex items-center gap-2 min-w-0">
                     <span className="font-mono-num text-[11px] font-bold px-2 py-0.5 rounded bg-white/10 text-slate-200 shrink-0">
                       {data.battingTeamShort}

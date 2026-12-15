@@ -45,6 +45,7 @@ interface MatchSetupTabProps {
   onManualSync: () => void;
   onSignOut: () => void;
   onUpdateRules: (rules: MatchRules) => void;
+  onUpdateTournamentName: (name: string) => void;
   onOpenNewMatch: () => void;
   onResetDemo: () => void;
   onExportBackup: () => void;
@@ -65,6 +66,7 @@ export function MatchSetupTab({
   onManualSync,
   onSignOut,
   onUpdateRules,
+  onUpdateTournamentName,
   onOpenNewMatch,
   onResetDemo,
   onExportBackup,
@@ -237,9 +239,30 @@ export function MatchSetupTab({
         )}
       </div>
 
-      {/* Overs & Squad Size */}
+      {/* Tournament Name, Overs & Squad Size */}
       <div className="rounded-2xl bg-[#0e1613] border border-white/10 p-4 sm:p-5 space-y-5">
         <div>
+          <label
+            htmlFor="setup-tournament-name"
+            className="block text-sm font-bold text-white mb-2 bn-text"
+          >
+            {t.tournamentNameLabel}
+          </label>
+          <input
+            id="setup-tournament-name"
+            type="text"
+            maxLength={100}
+            value={match.tournamentName ?? ''}
+            onChange={(e) => onUpdateTournamentName(e.target.value)}
+            placeholder={t.tournamentNamePlaceholder}
+            className="w-full min-h-[44px] rounded-xl bg-[#15201c] border border-white/15 px-3.5 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-emerald-400"
+          />
+          <p className="text-[11px] text-slate-400 mt-1.5 bn-text">
+            {t.tournamentNameHint}
+          </p>
+        </div>
+
+        <div className="pt-4 border-t border-white/10">
           <div className="flex items-center justify-between gap-2 mb-2.5">
             <label className="text-sm font-bold text-white">
               {t.oversPerInningsLabel}
@@ -413,6 +436,57 @@ export function MatchSetupTab({
               </div>
             );
           })()}
+        </div>
+
+        <div className="pt-4 border-t border-white/10">
+          <div className="flex items-center justify-between gap-2 mb-2.5">
+            <label className="text-sm font-bold text-white bn-text">
+              {t.maxOversPerBowlerLabel}
+            </label>
+            <span className="text-xs sm:text-sm font-bold text-emerald-400 bn-text">
+              {typeof rules.maxOversPerBowler === 'number' &&
+              rules.maxOversPerBowler > 0
+                ? `${formatLocalizedNumber(rules.maxOversPerBowler, language)} ${t.oversUnit}`
+                : t.noLimitLabel}
+            </span>
+          </div>
+          <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                onUpdateRules({ ...rules, maxOversPerBowler: null })
+              }
+              className={`min-h-[44px] px-2 rounded-xl border text-xs sm:text-sm font-bold transition-colors cursor-pointer bn-text whitespace-nowrap ${
+                !rules.maxOversPerBowler
+                  ? 'bg-emerald-500 text-slate-950 border-emerald-300'
+                  : 'bg-[#15201c] hover:bg-[#1c2b25] text-slate-200 border-white/10'
+              }`}
+            >
+              {t.noLimitLabel}
+            </button>
+            {[1, 2, 3, 4, 5].map((num) => {
+              const active = rules.maxOversPerBowler === num;
+              return (
+                <button
+                  key={num}
+                  type="button"
+                  onClick={() =>
+                    onUpdateRules({ ...rules, maxOversPerBowler: num })
+                  }
+                  className={`min-h-[44px] px-2 rounded-xl border text-xs sm:text-sm font-bold transition-colors cursor-pointer bn-text whitespace-nowrap ${
+                    active
+                      ? 'bg-emerald-500 text-slate-950 border-emerald-300'
+                      : 'bg-[#15201c] hover:bg-[#1c2b25] text-slate-200 border-white/10'
+                  }`}
+                >
+                  {formatLocalizedNumber(num, language)} {t.oversUnit}
+                </button>
+              );
+            })}
+          </div>
+          <p className="text-[11px] text-slate-400 mt-2 bn-text">
+            {t.maxOversPerBowlerHint}
+          </p>
         </div>
       </div>
 

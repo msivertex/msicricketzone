@@ -77,6 +77,7 @@ export function MatchHistoryTab({
         const team0 = m.teams[0];
         const team1 = m.teams[1];
         const haystack = [
+          m.tournamentName ?? '',
           team0?.name ?? '',
           team0?.shortName ?? '',
           team1?.name ?? '',
@@ -152,6 +153,11 @@ export function MatchHistoryTab({
                   </>
                 )}
               </div>
+              {m.tournamentName?.trim() && (
+                <div className="text-[11px] font-semibold text-amber-300/90 truncate mt-0.5">
+                  {m.tournamentName.trim()}
+                </div>
+              )}
               <h3 className="text-sm sm:text-base font-bold text-white truncate mt-0.5">
                 {m.title}
               </h3>
