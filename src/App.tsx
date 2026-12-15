@@ -1283,6 +1283,7 @@ function ScorerApp() {
           <MatchHistoryTab
             activeMatchId={match.id}
             matches={matchHistory}
+            language={language}
             t={t}
             onResumeMatch={handleResumeHistoryMatch}
             onViewScorecard={handleViewHistoryScorecard}
@@ -1294,6 +1295,7 @@ function ScorerApp() {
           <SquadDirectoryTab
             match={match}
             allMatches={matchHistory}
+            language={language}
             t={t}
             onUpdateTeam={handleUpdateTeam}
             onSavePlayer={handleSavePlayer}
@@ -1427,6 +1429,7 @@ function ScorerApp() {
       {endInningsModalOpen && (
         <EndInningsModal
           match={match}
+          language={language}
           t={t}
           onClose={() => setEndInningsModalOpen(false)}
           onConfirm={handleEndCurrentInnings}
@@ -1436,6 +1439,7 @@ function ScorerApp() {
       {endMatchModalOpen && (
         <EndMatchModal
           match={match}
+          language={language}
           t={t}
           onClose={() => setEndMatchModalOpen(false)}
           onEndWithResult={handleEndMatchWithResult}

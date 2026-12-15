@@ -35,26 +35,36 @@ export function BowlerSelectorModal({
     match.rules.playersPerSide
   );
 
-  const restrictedBowlerId = isEndOfOver ? inn.lastOverBowlerId : null;
+  const showNextOverWording =
+    isEndOfOver && inn.needsNextBowler && inn.legalBalls > 0;
+  const restrictedBowlerId = showNextOverWording ? inn.lastOverBowlerId : null;
+  const modalTitle = showNextOverWording
+    ? t.nextBowlerTitle
+    : t.changeBowlerTitle;
+  const modalSubtitle = showNextOverWording
+    ? t.selectBowlerNextSub
+    : inn.deliveries.length === 0
+    ? t.pickBowlerSub
+    : t.selectBowlerCurrentSub;
 
   return (
     <div
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
-      aria-label={isEndOfOver ? t.nextBowlerTitle : t.changeBowlerTitle}
+      aria-label={modalTitle}
     >
       <div className="w-full sm:max-w-lg max-h-[88vh] overflow-y-auto rounded-t-3xl sm:rounded-2xl bg-[#0e1613] border border-white/15 shadow-2xl">
         <div className="sticky top-0 z-10 px-5 py-4 bg-[#0e1613]/95 backdrop-blur-md border-b border-white/10 flex items-center justify-between">
           <div>
             <h3 className="text-base sm:text-lg font-bold text-white">
-              {isEndOfOver ? t.nextBowlerTitle : t.changeBowlerTitle}
+              {modalTitle}
             </h3>
             <p className="text-xs text-slate-400">
-              {t.pickBowlerSub} {bowlingTeam.name}
+              {modalSubtitle} {bowlingTeam.name}
             </p>
           </div>
-          {!isEndOfOver && (
+          {!showNextOverWording && (
             <button
               type="button"
               onClick={onClose}

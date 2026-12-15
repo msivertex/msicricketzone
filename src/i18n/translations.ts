@@ -101,6 +101,8 @@ export interface Translations {
   nextBowlerTitle: string;
   changeBowlerTitle: string;
   pickBowlerSub: string;
+  selectBowlerCurrentSub: string;
+  selectBowlerNextSub: string;
   bowledLastOver: string;
   opener1Label: string;
   opener2Label: string;
@@ -149,6 +151,7 @@ export interface Translations {
   confirmDeletePlayer: string;
   careerStatsTitle: string;
   matchesLabel: string;
+  matchSingularLabel: string;
   runsBallsLabel: string;
   highestLabel: string;
   wicketsLabel: string;
@@ -497,7 +500,15 @@ const RAW_DICTIONARY: Record<keyof Translations, [string, string]> = {
   save: ['Save', 'সেভ করুন'],
   nextBowlerTitle: ['Select Next Bowler', 'পরবর্তী ওভারের বোলার'],
   changeBowlerTitle: ['Change Bowler', 'বোলার পরিবর্তন'],
-  pickBowlerSub: ['Choose a bowler from', 'বোলার বাছুন:'],
+  pickBowlerSub: ['Select the bowler from', 'বোলার বাছুন:'],
+  selectBowlerCurrentSub: [
+    'Select the bowler for the current over from',
+    'চলতি ওভারের জন্য বোলার বাছুন:',
+  ],
+  selectBowlerNextSub: [
+    'Select the bowler for the next over from',
+    'পরবর্তী ওভারের জন্য বোলার বাছুন:',
+  ],
   bowledLastOver: ['Bowled last over', 'আগের ওভার করেছেন'],
   opener1Label: ['Opener 1 (Striker)', 'ওপেনার ১ (স্ট্রাইকার)'],
   opener2Label: ['Opener 2 (Non-Striker)', 'ওপেনার ২ (নন-স্ট্রাইকার)'],
@@ -561,6 +572,7 @@ const RAW_DICTIONARY: Record<keyof Translations, [string, string]> = {
   confirmDeletePlayer: ['Remove player from squad?', 'খেলোয়াড়কে মুছে ফেলবেন?'],
   careerStatsTitle: ['Career Stats', 'ক্যারিয়ার পরিসংখ্যান'],
   matchesLabel: ['Matches', 'ম্যাচ'],
+  matchSingularLabel: ['Match', 'ম্যাচ'],
   runsBallsLabel: ['Runs (B)', 'রান (বল)'],
   highestLabel: ['Best', 'সর্বোচ্চ'],
   wicketsLabel: ['Wickets', 'উইকেট'],
@@ -990,6 +1002,24 @@ export function formatLocalizedNumber(
 
 export function normalizeLanguage(raw: unknown): AppLanguage {
   return raw === 'bn' ? 'bn' : 'en';
+}
+
+export function getMatchesWord(count: number, t: Translations): string {
+  return count === 1 ? t.matchSingularLabel : t.matchesLabel;
+}
+
+export function formatSquadShortfallWarning(
+  teamName: string,
+  actualCount: number,
+  requiredCount: number,
+  lang: AppLanguage
+): string {
+  const missing = Math.max(0, requiredCount - actualCount);
+  if (lang === 'bn') {
+    return `${teamName}-এ ${formatLocalizedNumber(actualCount, 'bn')} জন খেলোয়াড় আছে, ${formatLocalizedNumber(requiredCount, 'bn')} জন নির্বাচিত — আরও ${formatLocalizedNumber(missing, 'bn')} জন যোগ করুন`;
+  }
+  const playerWord = actualCount === 1 ? 'player' : 'players';
+  return `${teamName} has ${actualCount} ${playerWord}, ${requiredCount} selected — add ${missing} more`;
 }
 
 export function getTranslations(lang: AppLanguage): Translations {

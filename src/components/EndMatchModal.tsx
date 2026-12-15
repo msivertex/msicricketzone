@@ -1,5 +1,5 @@
 import { Ban, Flag, X } from 'lucide-react';
-import { Translations } from '../i18n/translations';
+import { AppLanguage, formatLocalizedNumber, Translations } from '../i18n/translations';
 import { MatchState } from '../types/cricket';
 import {
   describeEarlyEndResult,
@@ -9,6 +9,7 @@ import {
 
 interface EndMatchModalProps {
   match: MatchState;
+  language: AppLanguage;
   t: Translations;
   onClose: () => void;
   onEndWithResult: () => void;
@@ -17,6 +18,7 @@ interface EndMatchModalProps {
 
 export function EndMatchModal({
   match,
+  language,
   t,
   onClose,
   onEndWithResult,
@@ -26,7 +28,8 @@ export function EndMatchModal({
   const inn2 = match.innings[1];
   const team1 = getTeamById(match.teams, inn1.battingTeamId);
   const team2 = inn2 ? getTeamById(match.teams, inn2.battingTeamId) : null;
-  const preview = describeEarlyEndResult(match);
+  const preview = describeEarlyEndResult(match, language);
+  const bnClass = language === 'bn' ? 'bn-text' : '';
 
   return (
     <div
@@ -38,7 +41,7 @@ export function EndMatchModal({
       <div className="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-[#0e1613] border border-white/15 shadow-2xl overflow-hidden">
         <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <h3 className="text-base font-bold text-white truncate">
+            <h3 className={`text-base font-bold text-white truncate ${bnClass}`}>
               {t.endMatchModalTitle}
             </h3>
             <p className="text-[11px] text-slate-400 truncate mt-0.5">
@@ -56,26 +59,32 @@ export function EndMatchModal({
         </div>
 
         <div className="p-5 space-y-4">
-          <p className="text-xs text-slate-300 leading-relaxed bn-text">
+          <p className={`text-xs text-slate-300 leading-relaxed ${bnClass}`}>
             {t.endMatchModalSub}
           </p>
 
           {/* Current Score Snapshot */}
           <div className="rounded-xl bg-[#131e1a] border border-white/10 p-3 space-y-1.5 text-xs">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-slate-400 bn-text">{t.innings1}</span>
+              <span className={`text-slate-400 ${bnClass}`}>{t.innings1}</span>
               <span className="font-mono-num font-bold text-white">
-                {team1.shortName} {inn1.runs}/{inn1.wickets} (
-                {formatOvers(inn1.legalBalls)})
+                {team1.shortName}{' '}
+                {formatLocalizedNumber(inn1.runs, language)}/
+                {formatLocalizedNumber(inn1.wickets, language)} (
+                {formatLocalizedNumber(formatOvers(inn1.legalBalls), language)})
               </span>
             </div>
             {inn2 && team2 && (
               <div className="flex items-center justify-between gap-2">
-                <span className="text-slate-400 bn-text">{t.innings2}</span>
+                <span className={`text-slate-400 ${bnClass}`}>{t.innings2}</span>
                 <span className="font-mono-num font-bold text-amber-300">
-                  {team2.shortName} {inn2.runs}/{inn2.wickets} (
-                  {formatOvers(inn2.legalBalls)})
-                  {match.target !== null ? ` · ${t.targetLabel} ${match.target}` : ''}
+                  {team2.shortName}{' '}
+                  {formatLocalizedNumber(inn2.runs, language)}/
+                  {formatLocalizedNumber(inn2.wickets, language)} (
+                  {formatLocalizedNumber(formatOvers(inn2.legalBalls), language)})
+                  {match.target !== null
+                    ? ` · ${t.targetLabel} ${formatLocalizedNumber(match.target, language)}`
+                    : ''}
                 </span>
               </div>
             )}
@@ -87,19 +96,19 @@ export function EndMatchModal({
             onClick={onEndWithResult}
             className="w-full text-left rounded-xl bg-emerald-500/12 hover:bg-emerald-500/20 border border-emerald-500/40 p-3.5 transition-colors cursor-pointer space-y-1"
           >
-            <div className="flex items-center gap-2 text-sm font-bold text-emerald-300">
+            <div className={`flex items-center gap-2 text-sm font-bold text-emerald-300 ${bnClass}`}>
               <Flag className="w-4 h-4 shrink-0" />
               <span>{t.endAndDeclareResult}</span>
             </div>
-            <p className="text-[11.5px] text-slate-200 leading-snug bn-text">
+            <p className={`text-[11.5px] text-slate-200 leading-snug ${bnClass}`}>
               {preview.resultText}
             </p>
             {!preview.canDeclareWinner && (
-              <p className="text-[11px] text-amber-300/90 leading-snug bn-text">
+              <p className={`text-[11px] text-amber-300/90 leading-snug ${bnClass}`}>
                 {t.endMatchNoResultHint}
               </p>
             )}
-            <p className="text-[11px] text-slate-400 leading-snug bn-text">
+            <p className={`text-[11px] text-slate-400 leading-snug ${bnClass}`}>
               {t.endAndDeclareSub}
             </p>
           </button>
@@ -110,11 +119,11 @@ export function EndMatchModal({
             onClick={onAbandonMatch}
             className="w-full text-left rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/40 p-3.5 transition-colors cursor-pointer space-y-1"
           >
-            <div className="flex items-center gap-2 text-sm font-bold text-rose-300">
+            <div className={`flex items-center gap-2 text-sm font-bold text-rose-300 ${bnClass}`}>
               <Ban className="w-4 h-4 shrink-0" />
               <span>{t.abandonMatchBtn}</span>
             </div>
-            <p className="text-[11px] text-slate-300 leading-snug bn-text">
+            <p className={`text-[11px] text-slate-300 leading-snug ${bnClass}`}>
               {t.abandonMatchSub}
             </p>
           </button>
@@ -123,7 +132,7 @@ export function EndMatchModal({
           <button
             type="button"
             onClick={onClose}
-            className="w-full min-h-[44px] rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-semibold text-slate-200 cursor-pointer"
+            className={`w-full min-h-[44px] rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-semibold text-slate-200 cursor-pointer ${bnClass}`}
           >
             {t.cancel}
           </button>

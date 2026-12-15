@@ -12,6 +12,7 @@ import {
   ScoringInput,
   Team,
 } from '../types/cricket';
+import { AppLanguage, formatLocalizedNumber } from '../i18n/translations';
 
 export const MATCH_OVER_PRESETS = [6, 8, 10, 12, 14, 16, 20] as const;
 
@@ -57,6 +58,27 @@ export function getActivePlayingPlayers(team: Team, fallbackLimit: number): Play
 export function getBenchPlayers(team: Team): Player[] {
   const benchSet = new Set(team.benchPlayerIds ?? []);
   return team.players.filter((p) => benchSet.has(p.id));
+}
+
+export function isPlayerOnBench(
+  team: Team,
+  playerIndex: number,
+  playersPerSide: number
+): boolean {
+  const requiredSize = Math.max(2, Math.min(15, playersPerSide));
+  if (team.players.length <= requiredSize) return false;
+  const expectedBenchCount = team.players.length - requiredSize;
+  const benchIds = team.benchPlayerIds ?? [];
+  if (benchIds.length === expectedBenchCount) {
+    const player = team.players[playerIndex];
+    return player ? benchIds.includes(player.id) : playerIndex >= requiredSize;
+  }
+  return playerIndex >= requiredSize;
+}
+
+export function getSquadShortfall(team: Team, playersPerSide: number): number {
+  const requiredSize = Math.max(2, Math.min(15, playersPerSide));
+  return Math.max(0, requiredSize - team.players.length);
 }
 
 export function isPlayerCaptain(team: Team, playerId: string | null | undefined): boolean {
@@ -451,8 +473,8 @@ export function applyDelivery(match: MatchState, input: ScoringInput): MatchStat
     inn.endReason = 'target_chased';
     cloned.status = 'completed';
     const battingTeam = getTeamById(cloned.teams, inn.battingTeamId);
-    const wicketsRemaining = maxWickets - inn.wickets;
-    cloned.resultText = `${battingTeam.name} ${wicketsRemaining} উইকেটে জয়ী (Won by ${wicketsRemaining} wickets)`;
+    const wicketsRemaining = Math.max(1, maxWickets - inn.wickets);
+    cloned.resultText = `${battingTeam.name} ${wicketsRemaining} উইকেটে জয়ী (Won by ${wicketsRemaining} ${wicketsRemaining === 1 ? 'wicket' : 'wickets'})`;
     return cloned;
   }
 
@@ -519,6 +541,186 @@ function finalizeOverIfNeeded(inn: InningsState, inningsEnding: boolean) {
   }
 }
 
+export function hasMatchPlay(match: MatchState): boolean {
+  return match.innings.some(
+    (inn) =>
+      inn !== null &&
+      (inn.deliveries.length > 0 || inn.legalBalls > 0 || inn.runs > 0 || inn.wickets > 0)
+  );
+}
+
+function hasInningsPlay(inn: InningsState | null | undefined): boolean {
+  return Boolean(
+    inn &&
+      (inn.deliveries.length > 0 || inn.legalBalls > 0 || inn.runs > 0 || inn.wickets > 0)
+  );
+}
+
+function formatWinByWicketsText(
+  teamName: string,
+  wickets: number,
+  lang?: AppLanguage
+): string {
+  const safeWickets = Math.max(0, wickets);
+  if (lang === 'en') {
+    return `${teamName} won by ${safeWickets} ${safeWickets === 1 ? 'wicket' : 'wickets'}`;
+  }
+  if (lang === 'bn') {
+    return `${teamName} ${formatLocalizedNumber(safeWickets, 'bn')} উইকেটে জয়ী`;
+  }
+  return `${teamName} ${safeWickets} উইকেটে জয়ী (Won by ${safeWickets} ${safeWickets === 1 ? 'wicket' : 'wickets'})`;
+}
+
+function formatWinByRunsText(
+  teamName: string,
+  runs: number,
+  lang?: AppLanguage
+): string {
+  const safeRuns = Math.max(0, runs);
+  if (safeRuns === 0) return formatTiedText(lang);
+  if (lang === 'en') {
+    return `${teamName} won by ${safeRuns} ${safeRuns === 1 ? 'run' : 'runs'}`;
+  }
+  if (lang === 'bn') {
+    return `${teamName} ${formatLocalizedNumber(safeRuns, 'bn')} রানে জয়ী`;
+  }
+  return `${teamName} ${safeRuns} রানে জয়ী (Won by ${safeRuns} ${safeRuns === 1 ? 'run' : 'runs'})`;
+}
+
+function formatTiedText(lang?: AppLanguage): string {
+  if (lang === 'en') return 'Match tied';
+  if (lang === 'bn') return 'ম্যাচ টাই হয়েছে';
+  return 'ম্যাচ টাই হয়েছে (Match tied)';
+}
+
+function formatNoResultText(lang?: AppLanguage, scoreSuffix?: string): string {
+  if (lang === 'en') {
+    return scoreSuffix ? `No result · ${scoreSuffix}` : 'No result';
+  }
+  if (lang === 'bn') {
+    return scoreSuffix ? `কোনো ফলাফল নেই · ${scoreSuffix}` : 'কোনো ফলাফল নেই';
+  }
+  return scoreSuffix
+    ? `কোনো ফলাফল নেই (No result) · ${scoreSuffix}`
+    : 'কোনো ফলাফল নেই (No result)';
+}
+
+function formatEndedEarlyNoResultText(lang?: AppLanguage, scoreSuffix?: string): string {
+  if (lang === 'en') {
+    return scoreSuffix
+      ? `Ended early — No result · ${scoreSuffix}`
+      : 'Ended early — No result';
+  }
+  if (lang === 'bn') {
+    return scoreSuffix
+      ? `ম্যাচ শেষ — কোনো ফলাফল নেই · ${scoreSuffix}`
+      : 'ম্যাচ শেষ — কোনো ফলাফল নেই';
+  }
+  return scoreSuffix
+    ? `ম্যাচ শেষ — ফলাফল নেই (Ended early — No result) · ${scoreSuffix}`
+    : 'ম্যাচ শেষ — কোনো ফলাফল নেই (Ended early — No result)';
+}
+
+function formatAbandonedText(lang?: AppLanguage, scoreSuffix?: string): string {
+  if (lang === 'en') {
+    return scoreSuffix
+      ? `Abandoned — No result · ${scoreSuffix}`
+      : 'Abandoned — No result';
+  }
+  if (lang === 'bn') {
+    return scoreSuffix
+      ? `ম্যাচ পরিত্যক্ত — কোনো ফলাফল নেই · ${scoreSuffix}`
+      : 'ম্যাচ পরিত্যক্ত — কোনো ফলাফল নেই';
+  }
+  return scoreSuffix
+    ? `ম্যাচ পরিত্যক্ত — ফলাফল নেই (Abandoned — No result) · ${scoreSuffix}`
+    : 'ম্যাচ পরিত্যক্ত — ফলাফল নেই (Abandoned — No result)';
+}
+
+function formatResultStringForLanguage(
+  raw: string,
+  lang?: AppLanguage
+): string {
+  const trimmed = raw.trim();
+  if (!trimmed || !lang) return trimmed;
+
+  // Match pattern: "BN (EN) · suffix" or "BN (EN)"
+  const splitIdx = trimmed.indexOf(' · ');
+  const mainPart = splitIdx >= 0 ? trimmed.slice(0, splitIdx).trim() : trimmed;
+  const suffix = splitIdx >= 0 ? trimmed.slice(splitIdx + 3).trim() : '';
+
+  const parenMatch = /^(.+?)\s*\(([^()]+)\)$/.exec(mainPart);
+  if (parenMatch) {
+    const bnPart = parenMatch[1].trim();
+    const enPart = parenMatch[2].trim();
+
+    if (lang === 'bn') {
+      const bnSuffix = suffix
+        ? formatLocalizedNumber(suffix, 'bn').replace(/\bov\b/gi, 'ওভার')
+        : '';
+      return bnSuffix ? `${bnPart} · ${bnSuffix}` : bnPart;
+    }
+
+    // In English mode, preserve the winning team name when the parenthetical only says "Won by X ..."
+    if (/^won by /i.test(enPart)) {
+      const teamMatch = /^(.+?)\s+[0-9০-৯]+\s+(?:উইকেটে|রানে)\s+জয়ী/.exec(bnPart);
+      const enSentence = enPart.charAt(0).toLowerCase() + enPart.slice(1);
+      const fullEn = teamMatch ? `${teamMatch[1].trim()} ${enSentence}` : enPart;
+      return suffix ? `${fullEn} · ${suffix}` : fullEn;
+    }
+    if (/^match tied$/i.test(enPart)) {
+      return suffix ? `Match tied · ${suffix}` : 'Match tied';
+    }
+    return suffix ? `${enPart} · ${suffix}` : enPart;
+  }
+
+  return trimmed;
+}
+
+export function formatMatchResultDisplay(
+  match: Pick<MatchState, 'status' | 'innings' | 'resultText' | 'teams' | 'rules' | 'target'>,
+  lang?: AppLanguage
+): string | null {
+  const raw = (match.resultText ?? '').trim();
+  if (!raw && match.status !== 'completed') return null;
+
+  const inn1 = match.innings[0];
+  const inn2 = match.innings[1];
+  const isAbandoned =
+    match.innings.some((inn) => inn?.endReason === 'abandoned') ||
+    /abandoned|পরিত্যক্ত/i.test(raw);
+  const isZeroRunWin = /won by 0 runs?|[0০]\s*রানে\s*জয়ী/i.test(raw);
+
+  // Never show "won by 0 runs" — show "No result" when no play happened, or "Match tied" for level scores
+  if (!hasMatchPlay(match as MatchState)) {
+    if (isAbandoned) return formatAbandonedText(lang);
+    return formatNoResultText(lang);
+  }
+
+  if (isZeroRunWin) {
+    if (inn1 && inn2 && inn1.runs === inn2.runs) {
+      return formatTiedText(lang);
+    }
+    return formatNoResultText(lang);
+  }
+
+  if (
+    match.status === 'completed' &&
+    !isAbandoned &&
+    inn1 &&
+    inn2 &&
+    hasInningsPlay(inn1) &&
+    hasInningsPlay(inn2) &&
+    inn1.runs === inn2.runs &&
+    /won by|জয়ী/i.test(raw)
+  ) {
+    return formatTiedText(lang);
+  }
+
+  if (!raw) return null;
+  return formatResultStringForLanguage(raw, lang);
+}
+
 function concludeInnings(
   match: MatchState,
   inn: InningsState,
@@ -534,69 +736,105 @@ function concludeInnings(
     match.status = 'innings_break';
   } else {
     match.status = 'completed';
-    const target = match.target ?? 0;
+    const inn1 = match.innings[0];
+    const firstRuns = inn1 ? inn1.runs : Math.max(0, (match.target ?? 1) - 1);
     const battingTeam = getTeamById(match.teams, inn.battingTeamId);
     const bowlingTeam = getTeamById(match.teams, inn.bowlingTeamId);
 
-    if (inn.runs >= target) {
+    if (!hasMatchPlay(match)) {
+      match.resultText = formatNoResultText();
+    } else if (!hasInningsPlay(inn) && reason === 'ended_early') {
+      const t1 = inn1 ? getTeamById(match.teams, inn1.battingTeamId) : bowlingTeam;
+      const summary = inn1
+        ? `${t1.shortName} ${inn1.runs}/${inn1.wickets} (${formatOvers(inn1.legalBalls)} ov)`
+        : undefined;
+      match.resultText = formatEndedEarlyNoResultText(undefined, summary);
+    } else if (inn.runs > firstRuns) {
       const maxWickets = Math.max(
         1,
         getActivePlayingPlayers(battingTeam, match.rules.playersPerSide).length - 1
       );
-      const rem = maxWickets - inn.wickets;
-      match.resultText = `${battingTeam.name} ${rem} উইকেটে জয়ী (Won by ${rem} wickets)`;
-    } else if (inn.runs === target - 1) {
-      match.resultText = 'ম্যাচ টাই হয়েছে (Match Tied)';
+      const rem = Math.max(0, maxWickets - inn.wickets);
+      match.resultText = formatWinByWicketsText(battingTeam.name, rem);
+    } else if (inn.runs === firstRuns) {
+      match.resultText = formatTiedText();
     } else {
-      const margin = target - 1 - inn.runs;
-      match.resultText = `${bowlingTeam.name} ${margin} রানে জয়ী (Won by ${margin} runs)`;
+      const margin = firstRuns - inn.runs;
+      match.resultText = formatWinByRunsText(bowlingTeam.name, margin);
     }
   }
 }
 
-export function describeEarlyEndResult(match: MatchState): {
+export function describeEarlyEndResult(
+  match: MatchState,
+  lang?: AppLanguage
+): {
   canDeclareWinner: boolean;
   resultText: string;
 } {
   const inn = match.innings[match.currentInningsIndex];
-  if (!inn) {
+  if (!inn || !hasMatchPlay(match)) {
     return {
       canDeclareWinner: false,
-      resultText: 'ম্যাচ শেষ — কোনো ফলাফল নেই (Ended early — No Result)',
+      resultText: formatNoResultText(lang),
     };
   }
 
   const battingTeam = getTeamById(match.teams, inn.battingTeamId);
   const bowlingTeam = getTeamById(match.teams, inn.bowlingTeamId);
+  const inn1 = match.innings[0];
 
-  if (inn.inningsNumber === 2 && match.target !== null) {
+  if (inn.inningsNumber === 2 && inn1) {
+    if (!hasInningsPlay(inn)) {
+      const t1 = getTeamById(match.teams, inn1.battingTeamId);
+      const oversUnit = lang === 'bn' ? 'ওভার' : 'ov';
+      const oversStr = formatLocalizedNumber(formatOvers(inn1.legalBalls), lang ?? 'en');
+      const runsStr = formatLocalizedNumber(inn1.runs, lang ?? 'en');
+      const wktsStr = formatLocalizedNumber(inn1.wickets, lang ?? 'en');
+      return {
+        canDeclareWinner: false,
+        resultText: formatEndedEarlyNoResultText(
+          lang,
+          `${t1.shortName} ${runsStr}/${wktsStr} (${oversStr} ${oversUnit})`
+        ),
+      };
+    }
+
+    const firstRuns = inn1.runs;
     const maxWickets = Math.max(
       1,
       getActivePlayingPlayers(battingTeam, match.rules.playersPerSide).length - 1
     );
-    if (inn.runs >= match.target) {
+    if (inn.runs > firstRuns) {
       const rem = Math.max(0, maxWickets - inn.wickets);
       return {
         canDeclareWinner: true,
-        resultText: `${battingTeam.name} ${rem} উইকেটে জয়ী (Won by ${rem} wickets)`,
+        resultText: formatWinByWicketsText(battingTeam.name, rem, lang),
       };
     }
-    if (inn.runs === match.target - 1) {
+    if (inn.runs === firstRuns) {
       return {
         canDeclareWinner: true,
-        resultText: 'ম্যাচ টাই হয়েছে (Match Tied)',
+        resultText: formatTiedText(lang),
       };
     }
-    const margin = match.target - 1 - inn.runs;
+    const margin = firstRuns - inn.runs;
     return {
       canDeclareWinner: true,
-      resultText: `${bowlingTeam.name} ${margin} রানে জয়ী (Won by ${margin} runs)`,
+      resultText: formatWinByRunsText(bowlingTeam.name, margin, lang),
     };
   }
 
+  const oversUnit = lang === 'bn' ? 'ওভার' : 'ov';
+  const oversStr = formatLocalizedNumber(formatOvers(inn.legalBalls), lang ?? 'en');
+  const runsStr = formatLocalizedNumber(inn.runs, lang ?? 'en');
+  const wktsStr = formatLocalizedNumber(inn.wickets, lang ?? 'en');
   return {
     canDeclareWinner: false,
-    resultText: `ম্যাচ শেষ — ফলাফল নেই (Ended early — No Result) · ${battingTeam.shortName} ${inn.runs}/${inn.wickets} (${formatOvers(inn.legalBalls)} ov)`,
+    resultText: formatEndedEarlyNoResultText(
+      lang,
+      `${battingTeam.shortName} ${runsStr}/${wktsStr} (${oversStr} ${oversUnit})`
+    ),
   };
 }
 
@@ -718,7 +956,7 @@ export function abandonMatch(match: MatchState): MatchState {
     : `${t1.shortName} ${inn1.runs}/${inn1.wickets} (${formatOvers(inn1.legalBalls)} ov)`;
 
   cloned.status = 'completed';
-  cloned.resultText = `ম্যাচ পরিত্যক্ত — ফলাফল নেই (Abandoned — No Result) · ${scoreSummary}`;
+  cloned.resultText = formatAbandonedText(undefined, scoreSummary);
   return cloned;
 }
 
@@ -1065,7 +1303,7 @@ export function getPlayerDetailedBreakdown(
       tournamentName,
       createdAt: m.createdAt,
       status: m.status,
-      resultText: m.resultText,
+      resultText: formatMatchResultDisplay(m),
       playerTeamName: playerTeam.name,
       playerTeamShort: playerTeam.shortName,
       opponentTeamName: oppTeam.name,

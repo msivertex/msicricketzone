@@ -1,6 +1,20 @@
 import React, { useState } from 'react';
-import { Edit2, FileDown, Plus, Search, Trash2, Upload, X } from 'lucide-react';
-import { Translations } from '../i18n/translations';
+import {
+  AlertTriangle,
+  Edit2,
+  FileDown,
+  Plus,
+  Search,
+  Trash2,
+  Upload,
+  X,
+} from 'lucide-react';
+import {
+  AppLanguage,
+  formatSquadShortfallWarning,
+  getMatchesWord,
+  Translations,
+} from '../i18n/translations';
 import {
   BattingStyle,
   BowlingStyle,
@@ -12,7 +26,9 @@ import {
 import {
   formatOvers,
   getPlayerCareerStats,
+  getSquadShortfall,
   isPlayerCaptain,
+  isPlayerOnBench,
 } from '../utils/cricketEngine';
 import { CaptainBadge } from './CaptainBadge';
 import { PlayerAvatar } from './PlayerAvatar';
@@ -21,6 +37,7 @@ import { PlayerProfileModal } from './PlayerProfileModal';
 interface SquadDirectoryTabProps {
   match: MatchState;
   allMatches: MatchState[];
+  language: AppLanguage;
   t: Translations;
   onUpdateTeam: (teamId: string, name: string, shortName: string) => void;
   onSavePlayer: (teamId: string, player: Player, isNew: boolean) => void;
@@ -70,6 +87,7 @@ function resizeImageToDataUrl(file: File): Promise<string> {
 export function SquadDirectoryTab({
   match,
   allMatches,
+  language,
   t,
   onUpdateTeam,
   onSavePlayer,
@@ -242,6 +260,37 @@ export function SquadDirectoryTab({
         })}
       </div>
 
+      {/* Squad Shortfall Warning Banner */}
+      {(() => {
+        const shortTeams = match.teams.filter(
+          (tm) => getSquadShortfall(tm, match.rules.playersPerSide) > 0
+        );
+        if (shortTeams.length === 0) return null;
+        return (
+          <div
+            role="alert"
+            className="rounded-xl bg-amber-500/12 border border-amber-400/40 px-3.5 py-2.5 space-y-1"
+          >
+            {shortTeams.map((tm) => (
+              <div
+                key={tm.id}
+                className="flex items-start gap-2 text-xs font-medium text-amber-200 leading-snug"
+              >
+                <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                <span>
+                  {formatSquadShortfallWarning(
+                    tm.name,
+                    tm.players.length,
+                    match.rules.playersPerSide,
+                    language
+                  )}
+                </span>
+              </div>
+            ))}
+          </div>
+        );
+      })()}
+
       {/* Team Info Editor Bar */}
       <div className="rounded-2xl bg-[#0e1613] border border-white/10 p-4">
         {editingTeam ? (
@@ -393,9 +442,9 @@ export function SquadDirectoryTab({
                         {player.name}
                       </h3>
                       {isPlayerCaptain(activeTeam, player.id) && <CaptainBadge />}
-                      {(activeTeam.benchPlayerIds ?? []).includes(player.id) && (
+                      {isPlayerOnBench(activeTeam, index, match.rules.playersPerSide) && (
                         <span className="px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-500/35 text-[9px] font-bold text-sky-300 uppercase shrink-0">
-                          Bench
+                          {t.benchShortLabel}
                         </span>
                       )}
                     </div>
@@ -444,7 +493,7 @@ export function SquadDirectoryTab({
                 <div className="text-[10px] text-slate-400 mb-1.5 flex items-center justify-between">
                   <span>{t.careerStatsTitle}</span>
                   <span className="font-mono-num text-slate-300">
-                    {stats.matches} {t.matchesLabel}
+                    {stats.matches} {getMatchesWord(stats.matches, t)}
                   </span>
                 </div>
                 <div className="grid grid-cols-4 gap-1.5 text-center font-mono-num tabular-nums">

@@ -1,5 +1,5 @@
 import { Flag, X } from 'lucide-react';
-import { Translations } from '../i18n/translations';
+import { AppLanguage, Translations } from '../i18n/translations';
 import { MatchState } from '../types/cricket';
 import {
   describeEarlyEndResult,
@@ -9,6 +9,7 @@ import {
 
 interface EndInningsModalProps {
   match: MatchState;
+  language: AppLanguage;
   t: Translations;
   onClose: () => void;
   onConfirm: () => void;
@@ -16,6 +17,7 @@ interface EndInningsModalProps {
 
 export function EndInningsModal({
   match,
+  language,
   t,
   onClose,
   onConfirm,
@@ -26,7 +28,10 @@ export function EndInningsModal({
   const battingTeam = getTeamById(match.teams, inn.battingTeamId);
   const isFirstInnings = inn.inningsNumber === 1;
   const targetPreview = inn.runs + 1;
-  const resultPreview = !isFirstInnings ? describeEarlyEndResult(match) : null;
+  const resultPreview = !isFirstInnings
+    ? describeEarlyEndResult(match, language)
+    : null;
+  const bnClass = language === 'bn' ? 'bn-text' : '';
 
   return (
     <div
@@ -56,7 +61,7 @@ export function EndInningsModal({
         </div>
 
         <div className="p-5 space-y-4">
-          <p className="text-xs text-slate-300 leading-relaxed bn-text">
+          <p className={`text-xs text-slate-300 leading-relaxed ${bnClass}`}>
             {isFirstInnings ? t.endInningsModalSub1 : t.endInningsModalSub2}
           </p>
 
@@ -77,7 +82,7 @@ export function EndInningsModal({
               </div>
             ) : (
               resultPreview && (
-                <div className="pt-1.5 border-t border-white/10 text-emerald-300 font-semibold leading-snug bn-text">
+                <div className={`pt-1.5 border-t border-white/10 text-emerald-300 font-semibold leading-snug ${bnClass}`}>
                   {resultPreview.resultText}
                 </div>
               )

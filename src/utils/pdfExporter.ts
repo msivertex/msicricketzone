@@ -3,6 +3,7 @@ import { BRAND_LOGO_URL, BRAND_WORDMARK_URL } from '../constants/brand';
 import {
   AppLanguage,
   formatLocalizedNumber,
+  getMatchesWord,
   Translations,
 } from '../i18n/translations';
 import {
@@ -19,6 +20,7 @@ import {
   extractTournamentName,
   filterAppearancesByPeriod,
   formatDismissalDisplay,
+  formatMatchResultDisplay,
   formatOvers,
   formatTossSummary,
   getActivePlayingPlayers,
@@ -1091,9 +1093,10 @@ function drawMatchTeamSummaryCards(
     builder.y += 34;
   }
 
-  if (match.resultText || match.status === 'innings_break') {
+  const displayResult = formatMatchResultDisplay(match, lang);
+  if (displayResult || match.status === 'innings_break') {
     const bannerText =
-      match.resultText ||
+      displayResult ||
       `${t.inningsBreakTitle} ${formatLocalizedNumber(match.target ?? '', lang)} ${t.runsWord}`;
     builder.ensureSpace(40);
     fillRoundRect(
@@ -1820,7 +1823,7 @@ export async function exportPlayerProfilePdf(params: {
   const dateStr = formatDateLabel(Date.now(), lang);
   const rightMetaLine = singleMatch
     ? parseMatchHeaderMeta(singleMatch, t, lang).metaLine
-    : `${player.role} · ${formatLocalizedNumber(totals.matches, lang)} ${t.matchesLabel} · ${dateStr}`;
+    : `${player.role} · ${formatLocalizedNumber(totals.matches, lang)} ${getMatchesWord(totals.matches, t)} · ${dateStr}`;
 
   const builder = new PdfDocBuilder({
     logoImg,
@@ -1948,7 +1951,7 @@ export async function exportPlayerProfilePdf(params: {
       {
         label: `${t.catchesLabel} / ${t.runOutsLabel}`,
         value: formatLocalizedNumber(totals.catches + totals.runOuts, lang),
-        sub: `${formatLocalizedNumber(totals.matches, lang)} ${t.matchesLabel}`,
+        sub: `${formatLocalizedNumber(totals.matches, lang)} ${getMatchesWord(totals.matches, t)}`,
         color: '#38bdf8',
       },
     ];
@@ -2026,7 +2029,7 @@ export async function exportPlayerProfilePdf(params: {
       {
         label: t.foursSixesLabel,
         value: `${formatLocalizedNumber(totals.fours, lang)} / ${formatLocalizedNumber(totals.sixes, lang)}`,
-        sub: `${formatLocalizedNumber(totals.matches, lang)} ${t.matchesLabel}`,
+        sub: `${formatLocalizedNumber(totals.matches, lang)} ${getMatchesWord(totals.matches, t)}`,
         color: '#fbbf24',
       },
       {

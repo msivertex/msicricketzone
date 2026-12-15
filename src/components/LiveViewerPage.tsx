@@ -287,7 +287,11 @@ export function LiveViewerPage({ shareId }: LiveViewerPageProps) {
                     <Trophy className="w-4 h-4 text-emerald-400" />
                   </div>
                   <p className="text-sm font-bold text-white leading-snug">
-                    {data.resultText}
+                    {/won by 0 runs?|[0০]\s*রানে\s*জয়ী/i.test(data.resultText)
+                      ? data.runs === 0 && data.legalBalls === 0 && !data.firstInningsSummary
+                        ? 'No result'
+                        : 'Match tied'
+                      : data.resultText}
                   </p>
                 </div>
               )}

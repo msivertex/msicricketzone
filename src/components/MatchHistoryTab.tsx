@@ -10,10 +10,11 @@ import {
   Trophy,
   X,
 } from 'lucide-react';
-import { Translations } from '../i18n/translations';
+import { AppLanguage, Translations } from '../i18n/translations';
 import { MatchState } from '../types/cricket';
 import {
   calculateMatchMvp,
+  formatMatchResultDisplay,
   formatOvers,
   getTeamById,
 } from '../utils/cricketEngine';
@@ -24,6 +25,7 @@ type HistoryFilter = 'all' | 'decided' | 'no_result';
 interface MatchHistoryTabProps {
   activeMatchId: string;
   matches: MatchState[];
+  language: AppLanguage;
   t: Translations;
   onResumeMatch: (matchId: string) => void;
   onViewScorecard: (matchId: string) => void;
@@ -34,7 +36,7 @@ function isNoResultMatch(m: MatchState): boolean {
   if (m.innings.some((inn) => inn?.endReason === 'abandoned')) {
     return true;
   }
-  const r = (m.resultText ?? '').toLowerCase();
+  const r = (formatMatchResultDisplay(m, 'en') ?? '').toLowerCase();
   return (
     r.includes('no result') ||
     r.includes('abandoned') ||
@@ -46,6 +48,7 @@ function isNoResultMatch(m: MatchState): boolean {
 export function MatchHistoryTab({
   activeMatchId,
   matches,
+  language,
   t,
   onResumeMatch,
   onViewScorecard,
@@ -195,11 +198,15 @@ export function MatchHistoryTab({
             </div>
           </div>
 
-          {m.resultText && (
-            <p className="text-xs font-semibold text-emerald-300 break-words leading-snug">
-              {m.resultText}
-            </p>
-          )}
+          {(() => {
+            const displayResult = formatMatchResultDisplay(m, language);
+            if (!displayResult) return null;
+            return (
+              <p className="text-xs font-semibold text-emerald-300 break-words leading-snug">
+                {displayResult}
+              </p>
+            );
+          })()}
 
           {mvp && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-amber-500/10 border border-amber-400/25 px-2.5 py-1.5 text-[11px]">

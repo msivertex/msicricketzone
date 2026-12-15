@@ -10,7 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { BRAND_LOGO_URL } from '../constants/brand';
-import { Translations } from '../i18n/translations';
+import { getMatchesWord, Translations } from '../i18n/translations';
 import { MatchState, Player, Team } from '../types/cricket';
 import {
   calculateEconomy,
@@ -166,7 +166,7 @@ export function PlayerProfileModal({
         {
           label: `${t.catchesLabel} / ${t.runOutsLabel}`,
           val: `${totals.catches + totals.runOuts}`,
-          sub: `${totals.matches} ${t.matchesLabel}`,
+          sub: `${totals.matches} ${getMatchesWord(totals.matches, t)}`,
           accent: 'text-sky-300',
         },
       ];
@@ -243,7 +243,7 @@ export function PlayerProfileModal({
       {
         label: t.foursSixesLabel,
         val: `${totals.fours} / ${totals.sixes}`,
-        sub: `${totals.matches} ${t.matchesLabel}`,
+        sub: `${totals.matches} ${getMatchesWord(totals.matches, t)}`,
         accent: 'text-amber-400',
       },
       {
@@ -279,7 +279,7 @@ export function PlayerProfileModal({
               </h3>
               <p className="text-[11px] text-slate-400 truncate">
                 {distinctTeamsCount > 1
-                  ? `${distinctTeamsCount} teams across ${matchWise.length} matches`
+                  ? `${distinctTeamsCount} teams across ${matchWise.length} ${getMatchesWord(matchWise.length, t).toLowerCase()}`
                   : team.name}
               </p>
             </div>
@@ -502,14 +502,14 @@ export function PlayerProfileModal({
               type="button"
               disabled={exportingKey !== null}
               onClick={() => handleDownloadPdf('match')}
-              className="min-h-[42px] px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+              className="min-h-[44px] px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-bold text-[11px] sm:text-xs flex items-center justify-center gap-1.5 text-center leading-tight transition-colors cursor-pointer"
             >
               {exportingKey === 'match' ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
+                <Loader2 className="w-4 h-4 animate-spin shrink-0" />
               ) : (
-                <FileDown className="w-4 h-4" />
+                <FileDown className="w-4 h-4 shrink-0" />
               )}
-              <span className="truncate">
+              <span className="whitespace-normal break-words">
                 {exportingKey === 'match'
                   ? t.generatingPdf
                   : t.downloadMatchWisePdf}
@@ -520,14 +520,14 @@ export function PlayerProfileModal({
               type="button"
               disabled={exportingKey !== null}
               onClick={() => handleDownloadPdf('overall')}
-              className="min-h-[42px] px-3 py-2 rounded-xl bg-sky-400 hover:bg-sky-300 disabled:opacity-50 text-slate-950 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+              className="min-h-[44px] px-3 py-2 rounded-xl bg-sky-400 hover:bg-sky-300 disabled:opacity-50 text-slate-950 font-bold text-[11px] sm:text-xs flex items-center justify-center gap-1.5 text-center leading-tight transition-colors cursor-pointer"
             >
               {exportingKey === 'overall' ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
+                <Loader2 className="w-4 h-4 animate-spin shrink-0" />
               ) : (
-                <BarChart3 className="w-4 h-4" />
+                <BarChart3 className="w-4 h-4 shrink-0" />
               )}
-              <span className="truncate">
+              <span className="whitespace-normal break-words">
                 {exportingKey === 'overall'
                   ? t.generatingPdf
                   : `${t.downloadOverallPdf} (${currentPeriodLabel})`}
@@ -538,14 +538,14 @@ export function PlayerProfileModal({
               type="button"
               disabled={exportingKey !== null}
               onClick={() => handleDownloadPdf('tournament')}
-              className="min-h-[42px] px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+              className="min-h-[44px] px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 font-bold text-[11px] sm:text-xs flex items-center justify-center gap-1.5 text-center leading-tight transition-colors cursor-pointer"
             >
               {exportingKey === 'tournament' ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
+                <Loader2 className="w-4 h-4 animate-spin shrink-0" />
               ) : (
-                <Award className="w-4 h-4" />
+                <Award className="w-4 h-4 shrink-0" />
               )}
-              <span className="truncate">
+              <span className="whitespace-normal break-words">
                 {exportingKey === 'tournament'
                   ? t.generatingPdf
                   : t.downloadTournamentWisePdf}
@@ -666,7 +666,7 @@ export function PlayerProfileModal({
                   {t.matchByMatchTitle} ({currentPeriodLabel})
                 </span>
                 <span className="font-mono-num text-sky-300">
-                  {activeRows.length} {t.matchesLabel}
+                  {activeRows.length} {getMatchesWord(activeRows.length, t)}
                 </span>
               </div>
 
@@ -775,7 +775,7 @@ export function PlayerProfileModal({
                           </span>
                         </div>
                         <span className="text-xs font-mono-num text-emerald-300 shrink-0">
-                          {tr.matches} {t.matchesLabel}
+                          {tr.matches} {getMatchesWord(tr.matches, t)}
                         </span>
                       </div>
 

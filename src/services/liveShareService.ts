@@ -11,6 +11,7 @@ import {
   calculateEconomy,
   calculateRunRate,
   calculateStrikeRate,
+  formatMatchResultDisplay,
   formatOvers,
   getPlayerById,
   getTeamById,
@@ -150,8 +151,9 @@ export function buildLiveShareMessage(match: MatchState, url?: string): string {
     `${battingTeam.name}: ${inn.runs}/${inn.wickets} (${oversStr} ov) vs ${bowlingTeam.name}`,
   ];
 
-  if (match.status === 'completed' && match.resultText) {
-    lines.push(match.resultText);
+  if (match.status === 'completed') {
+    const cleanResult = formatMatchResultDisplay(match);
+    if (cleanResult) lines.push(cleanResult);
   } else if (inn.inningsNumber === 2 && match.target !== null) {
     const remBalls = Math.max(0, match.rules.oversLimit * 6 - inn.legalBalls);
     const need = Math.max(0, match.target - inn.runs);
@@ -300,7 +302,10 @@ function buildLiveSharePayload(
       match.target !== null && match.target !== undefined
         ? clampInt(match.target, 5000)
         : null,
-    resultText: match.resultText ? String(match.resultText).slice(0, 300) : null,
+    resultText: (() => {
+      const clean = formatMatchResultDisplay(match);
+      return clean ? String(clean).slice(0, 300) : null;
+    })(),
     currentInningsNumber: inn.inningsNumber === 2 ? 2 : 1,
     battingTeamName: safeStr(battingTeam.name, 'Team 1', 100),
     battingTeamShort: safeStr(battingTeam.shortName, 'T1', 8),

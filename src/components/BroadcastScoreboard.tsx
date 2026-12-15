@@ -8,6 +8,7 @@ import {
 import { MatchState } from '../types/cricket';
 import {
   calculateRunRate,
+  formatMatchResultDisplay,
   formatOvers,
   getTeamById,
 } from '../utils/cricketEngine';
@@ -291,7 +292,7 @@ export function BroadcastScoreboard({
             </div>
             <div className="min-w-0">
               <p className="text-xs sm:text-base font-bold text-white leading-snug">
-                {match.resultText}
+                {formatMatchResultDisplay(match, language) ?? ''}
               </p>
               <p className="text-[11px] sm:text-xs text-emerald-300/90 mt-0.5">
                 {t.matchCompletedSub}

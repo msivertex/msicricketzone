@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { User } from 'firebase/auth';
 import {
+  AlertTriangle,
   CheckCircle2,
   Cloud,
   CloudOff,
@@ -19,12 +20,13 @@ import { BRAND_LOGO_URL } from '../constants/brand';
 import {
   AppLanguage,
   formatLocalizedNumber,
+  formatSquadShortfallWarning,
   Translations,
 } from '../i18n/translations';
 import { SyncStatus } from '../services/cloudSyncService';
 import { MatchRules, MatchState } from '../types/cricket';
 import { AuthErrorState } from '../utils/authHelpers';
-import { MATCH_OVER_PRESETS } from '../utils/cricketEngine';
+import { getSquadShortfall, MATCH_OVER_PRESETS } from '../utils/cricketEngine';
 import { AuthErrorNotice } from './AuthErrorNotice';
 import { BrandWordmark } from './BrandWordmark';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -382,6 +384,35 @@ export function MatchSetupTab({
               );
             })}
           </div>
+          {(() => {
+            const shortTeams = match.teams.filter(
+              (tm) => getSquadShortfall(tm, rules.playersPerSide) > 0
+            );
+            if (shortTeams.length === 0) return null;
+            return (
+              <div
+                role="alert"
+                className="mt-3 rounded-xl bg-amber-500/12 border border-amber-400/40 px-3.5 py-2.5 space-y-1"
+              >
+                {shortTeams.map((tm) => (
+                  <div
+                    key={tm.id}
+                    className="flex items-start gap-2 text-xs font-medium text-amber-200 leading-snug"
+                  >
+                    <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                    <span>
+                      {formatSquadShortfallWarning(
+                        tm.name,
+                        tm.players.length,
+                        rules.playersPerSide,
+                        language
+                      )}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            );
+          })()}
         </div>
       </div>
 
