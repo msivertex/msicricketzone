@@ -76,10 +76,12 @@ import {
 import {
   buildLiveShareMessage,
   buildLiveShareUrl,
+  classifyLiveShareError,
   getOrCreateShareId,
   getStoredShareId,
   publishLiveShareSnapshot,
 } from './services/liveShareService';
+import type { LiveShareModalState } from './components/ShareLiveModal';
 import {
   MatchRules,
   MatchSnapshot,
@@ -173,11 +175,15 @@ function ScorerApp() {
   const [shareModalData, setShareModalData] = useState<{
     url: string;
     message: string;
-    isLiveSynced: boolean;
+    syncState: LiveShareModalState;
+    errorMessage?: string | null;
   } | null>(null);
 
   const cloudSaveTimerRef = useRef<number | null>(null);
   const liveShareTimerRef = useRef<number | null>(null);
+  const liveShareFirstPendingRef = useRef<number | null>(null);
+  const liveShareInFlightRef = useRef(false);
+  const liveSharePendingMatchRef = useRef<MatchState | null>(null);
   const skipNextCloudSaveRef = useRef(false);
   const prevUidRef = useRef<string | null>(null);
   const langMenuRef = useRef<HTMLDivElement | null>(null);
@@ -246,29 +252,89 @@ function ScorerApp() {
     };
   }, [match, user, authReady]);
 
-  // Keep already-shared live links updated in real time while scorer is signed in
+  // Flush queued live-share updates immediately (serializes concurrent writes so no ball is lost)
+  const flushLiveShare = useCallback(
+    async (overrideMatch?: MatchState) => {
+      if (!authReady || !user || !navigator.onLine) return;
+      const targetMatch = overrideMatch ?? liveSharePendingMatchRef.current;
+      if (!targetMatch) return;
+      const storedShareId = getStoredShareId(targetMatch.id);
+      if (!storedShareId) return;
+
+      if (liveShareInFlightRef.current) {
+        liveSharePendingMatchRef.current = targetMatch;
+        return;
+      }
+
+      liveShareInFlightRef.current = true;
+      liveSharePendingMatchRef.current = null;
+      liveShareFirstPendingRef.current = null;
+
+      try {
+        await publishLiveShareSnapshot(user.uid, storedShareId, targetMatch);
+      } catch (err) {
+        console.error('Background live share update failed:', err);
+      } finally {
+        liveShareInFlightRef.current = false;
+        const queued = liveSharePendingMatchRef.current;
+        if (queued && navigator.onLine) {
+          void flushLiveShare(queued);
+        }
+      }
+    },
+    [authReady, user]
+  );
+
+  // Keep already-shared live links updated within ~1-2s on every scored ball
   useEffect(() => {
     if (!authReady || !user) return;
     const shareId = getStoredShareId(match.id);
     if (!shareId) return;
 
-    if (liveShareTimerRef.current) {
-      window.clearTimeout(liveShareTimerRef.current);
+    liveSharePendingMatchRef.current = match;
+    if (liveShareFirstPendingRef.current === null) {
+      liveShareFirstPendingRef.current = Date.now();
     }
 
+    if (liveShareTimerRef.current) {
+      window.clearTimeout(liveShareTimerRef.current);
+      liveShareTimerRef.current = null;
+    }
+
+    const elapsed = Date.now() - liveShareFirstPendingRef.current;
+    const delay = elapsed >= 1500 ? 0 : 450;
+
     liveShareTimerRef.current = window.setTimeout(() => {
-      if (!navigator.onLine) return;
-      publishLiveShareSnapshot(user.uid, shareId, match).catch(() => {
-        // non-blocking background live-link update
-      });
-    }, 800);
+      liveShareTimerRef.current = null;
+      void flushLiveShare();
+    }, delay);
 
     return () => {
       if (liveShareTimerRef.current) {
         window.clearTimeout(liveShareTimerRef.current);
+        liveShareTimerRef.current = null;
       }
     };
-  }, [match, user, authReady]);
+  }, [match, user, authReady, flushLiveShare]);
+
+  // Flush pending live updates when switching to WhatsApp or coming back online
+  useEffect(() => {
+    if (!authReady || !user) return;
+    const handleVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        void flushLiveShare(workspaceRef.current.match);
+      }
+    };
+    const handleOnline = () => {
+      void flushLiveShare(workspaceRef.current.match);
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('online', handleOnline);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('online', handleOnline);
+    };
+  }, [authReady, user, flushLiveShare]);
 
   // Check for returning Google redirect sign-in result on app startup
   useEffect(() => {
@@ -512,55 +578,58 @@ function ScorerApp() {
 
   const handleShareLive = useCallback(async () => {
     setSharingLive(true);
-    let isLiveSynced = false;
-    let shareUrl = `${window.location.origin}${window.location.pathname}`;
+    const fallbackUrl = `${window.location.origin}${window.location.pathname}`;
 
     try {
-      if (user && navigator.onLine) {
-        const shareId = getOrCreateShareId(match.id);
-        shareUrl = buildLiveShareUrl(shareId);
-        try {
-          await publishLiveShareSnapshot(user.uid, shareId, match);
-          isLiveSynced = true;
-        } catch {
-          isLiveSynced = false;
-        }
+      if (!user) {
+        setShareModalData({
+          url: fallbackUrl,
+          message: buildLiveShareMessage(match, fallbackUrl),
+          syncState: 'signed_out',
+          errorMessage: null,
+        });
+        return;
       }
 
-      const shareMessage = buildLiveShareMessage(
-        match,
-        isLiveSynced ? shareUrl : undefined
-      );
-      const effectiveUrl = isLiveSynced ? shareUrl : `${window.location.origin}${window.location.pathname}`;
-
-      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
-        try {
-          await navigator.share({
-            title: match.title,
-            text: shareMessage,
-            url: effectiveUrl,
-          });
-          return;
-        } catch (err) {
-          const name = (err as { name?: string })?.name;
-          if (name === 'AbortError') {
-            return;
-          }
-          // Fall through to modal fallback if share sheet rejected/unavailable
-        }
+      if (!navigator.onLine) {
+        setShareModalData({
+          url: fallbackUrl,
+          message: buildLiveShareMessage(match, fallbackUrl),
+          syncState: 'offline',
+          errorMessage: null,
+        });
+        return;
       }
 
-      setShareModalData({
-        url: effectiveUrl,
-        message: isLiveSynced
-          ? shareMessage
-          : buildLiveShareMessage(match, effectiveUrl),
-        isLiveSynced,
-      });
+      const shareId = getOrCreateShareId(match.id);
+      try {
+        const activeShareId = await publishLiveShareSnapshot(
+          user.uid,
+          shareId,
+          match
+        );
+        const liveUrl = buildLiveShareUrl(activeShareId);
+        liveSharePendingMatchRef.current = null;
+        liveShareFirstPendingRef.current = null;
+        setShareModalData({
+          url: liveUrl,
+          message: buildLiveShareMessage(match, liveUrl),
+          syncState: 'live',
+          errorMessage: null,
+        });
+      } catch (err) {
+        const reason = classifyLiveShareError(err, language);
+        setShareModalData({
+          url: fallbackUrl,
+          message: buildLiveShareMessage(match, fallbackUrl),
+          syncState: 'error',
+          errorMessage: reason,
+        });
+      }
     } finally {
       setSharingLive(false);
     }
-  }, [user, match]);
+  }, [user, match, language]);
 
   const handleChangeLanguage = (lang: AppLanguage) => {
     setWorkspace((prev) => ({ ...prev, language: lang }));
@@ -1470,8 +1539,11 @@ function ScorerApp() {
         <ShareLiveModal
           shareUrl={shareModalData.url}
           shareMessage={shareModalData.message}
-          isLiveSynced={shareModalData.isLiveSynced}
+          syncState={shareModalData.syncState}
+          errorMessage={shareModalData.errorMessage}
+          retrying={sharingLive}
           t={t}
+          onRetry={() => void handleShareLive()}
           onClose={() => setShareModalData(null)}
         />
       )}

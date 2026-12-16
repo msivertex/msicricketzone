@@ -1,24 +1,43 @@
 import { useState } from 'react';
-import { Check, Copy, MessageCircle, Share2, X } from 'lucide-react';
+import {
+  AlertCircle,
+  Check,
+  Copy,
+  Loader2,
+  MessageCircle,
+  RefreshCw,
+  Share2,
+  WifiOff,
+  X,
+} from 'lucide-react';
 import { Translations } from '../i18n/translations';
+
+export type LiveShareModalState = 'live' | 'signed_out' | 'offline' | 'error';
 
 interface ShareLiveModalProps {
   shareUrl: string;
   shareMessage: string;
-  isLiveSynced: boolean;
+  syncState: LiveShareModalState;
+  errorMessage?: string | null;
+  retrying?: boolean;
   t: Translations;
+  onRetry?: () => void;
   onClose: () => void;
 }
 
 export function ShareLiveModal({
   shareUrl,
   shareMessage,
-  isLiveSynced,
+  syncState,
+  errorMessage,
+  retrying = false,
   t,
+  onRetry,
   onClose,
 }: ShareLiveModalProps) {
   const [copied, setCopied] = useState(false);
 
+  const isLive = syncState === 'live';
   const whatsappHref = `https://wa.me/?text=${encodeURIComponent(shareMessage)}`;
 
   const handleCopyLink = async () => {
@@ -27,7 +46,6 @@ export function ShareLiveModal({
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2200);
     } catch {
-      // Fallback copy via temporary textarea
       try {
         const ta = document.createElement('textarea');
         ta.value = shareUrl;
@@ -79,25 +97,73 @@ export function ShareLiveModal({
             {shareMessage}
           </div>
 
-          <div
-            className={`rounded-xl px-3 py-2 text-xs leading-relaxed border ${
-              isLiveSynced
-                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200'
-                : 'bg-amber-500/10 border-amber-500/30 text-amber-200'
-            }`}
-          >
-            {isLiveSynced ? t.shareLiveActiveNote : t.shareLiveSignInNote}
-          </div>
+          {syncState === 'live' && (
+            <div className="rounded-xl px-3 py-2.5 text-xs leading-relaxed border bg-emerald-500/10 border-emerald-500/35 text-emerald-200 flex items-start gap-2">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse mt-1 shrink-0" />
+              <span>{t.shareLiveActiveNote}</span>
+            </div>
+          )}
+
+          {syncState === 'signed_out' && (
+            <div className="rounded-xl px-3 py-2.5 text-xs leading-relaxed border bg-amber-500/10 border-amber-500/35 text-amber-200 flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+              <span>{t.shareLiveSignInNote}</span>
+            </div>
+          )}
+
+          {syncState === 'offline' && (
+            <div className="rounded-xl px-3 py-2.5 text-xs leading-relaxed border bg-amber-500/10 border-amber-500/35 text-amber-200 flex items-start gap-2">
+              <WifiOff className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+              <span>{t.shareLiveOfflineNote}</span>
+            </div>
+          )}
+
+          {syncState === 'error' && (
+            <div
+              role="alert"
+              className="rounded-xl px-3 py-2.5 text-xs leading-relaxed border bg-rose-500/12 border-rose-500/40 text-rose-200 space-y-1"
+            >
+              <div className="flex items-center gap-2 font-bold text-rose-300">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{t.shareLiveFailedTitle}</span>
+              </div>
+              {errorMessage && (
+                <p className="text-rose-100/95 break-words">{errorMessage}</p>
+              )}
+            </div>
+          )}
 
           <div className="flex flex-col gap-2.5">
+            {(syncState === 'error' || syncState === 'offline') && onRetry && (
+              <button
+                type="button"
+                disabled={retrying}
+                onClick={onRetry}
+                className="w-full min-h-[46px] px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-slate-950 font-bold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              >
+                {retrying ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <RefreshCw className="w-4 h-4" />
+                )}
+                <span>{retrying ? t.sharePublishingLabel : t.shareLiveRetryBtn}</span>
+              </button>
+            )}
+
             <a
               href={whatsappHref}
               target="_blank"
               rel="noopener noreferrer"
-              className="w-full min-h-[46px] px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm flex items-center justify-center gap-2 transition-colors"
+              className={`w-full min-h-[46px] px-4 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-colors ${
+                isLive
+                  ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'
+                  : 'bg-white/10 hover:bg-white/15 border border-white/15 text-slate-100'
+              }`}
             >
               <MessageCircle className="w-4 h-4" />
-              <span>{t.shareOnWhatsApp}</span>
+              <span>
+                {isLive ? t.shareOnWhatsApp : t.shareSnapshotOnWhatsApp}
+              </span>
             </a>
 
             <button

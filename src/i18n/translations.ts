@@ -326,6 +326,10 @@ export interface Translations {
   linkCopiedLabel: string;
   shareLiveActiveNote: string;
   shareLiveSignInNote: string;
+  shareLiveOfflineNote: string;
+  shareLiveFailedTitle: string;
+  shareLiveRetryBtn: string;
+  shareSnapshotOnWhatsApp: string;
   sharePublishingLabel: string;
   viewerReadOnlyBadge: string;
   viewerUpdatingLabel: string;
@@ -903,6 +907,22 @@ const RAW_DICTIONARY: Record<keyof Translations, [string, string]> = {
   shareLiveSignInNote: [
     'Sign in with Gmail to publish a live-updating link. Sharing now sends a snapshot link.',
     'লাইভ আপডেটিং লিংক চালু রাখতে জিমেইল দিয়ে সাইন ইন করুন। এখন শেয়ার করলে স্কোরের সারাংশ যাবে।',
+  ],
+  shareLiveOfflineNote: [
+    'You are offline. Reconnect to the internet and tap Retry to turn on the live-updating link.',
+    'আপনি অফলাইনে আছেন। ইন্টারনেট চালু করে লাইভ লিংক তৈরি করতে আবার চেষ্টা করুন।',
+  ],
+  shareLiveFailedTitle: [
+    'Live link could not be published',
+    'লাইভ লিংক প্রকাশ করা যায়নি',
+  ],
+  shareLiveRetryBtn: [
+    'Retry Live Link',
+    'আবার চেষ্টা করুন',
+  ],
+  shareSnapshotOnWhatsApp: [
+    'Send Score Snapshot on WhatsApp',
+    'হোয়াটসঅ্যাপে স্কোর সারাংশ পাঠান',
   ],
   sharePublishingLabel: ['Preparing...', 'প্রস্তুত হচ্ছে...'],
   viewerReadOnlyBadge: ['READ-ONLY', 'শুধু দেখুন'],

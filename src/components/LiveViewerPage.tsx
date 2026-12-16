@@ -62,9 +62,17 @@ export function LiveViewerPage({ shareId }: LiveViewerPageProps) {
           updatedAtMs: raw.updatedAt?.toMillis ? raw.updatedAt.toMillis() : undefined,
         });
       },
-      () => {
+      (err) => {
+        console.error('Live viewer snapshot error:', err);
         setLoading(false);
-        setErrorMsg(t.viewerErrorLabel);
+        const code = (err as { code?: string })?.code ?? '';
+        if (code === 'permission-denied') {
+          setErrorMsg(
+            'Unable to view this live score due to a Firestore permission error.'
+          );
+        } else {
+          setErrorMsg(t.viewerErrorLabel);
+        }
       }
     );
     return unsub;

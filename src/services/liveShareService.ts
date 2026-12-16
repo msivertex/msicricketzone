@@ -6,6 +6,7 @@ import {
   updateDoc,
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../firebase';
+import { AppLanguage } from '../i18n/translations';
 import { MatchState } from '../types/cricket';
 import {
   calculateEconomy,
@@ -133,6 +134,14 @@ export function getOrCreateShareId(matchId: string): string {
   return created;
 }
 
+function createAndStoreFreshShareId(matchId: string): string {
+  const map = readShareMap();
+  const created = generateShareId();
+  map[matchId] = created;
+  writeShareMap(map);
+  return created;
+}
+
 export function buildLiveShareUrl(shareId: string): string {
   const base = `${window.location.origin}${window.location.pathname}`;
   return `${base}?live=${encodeURIComponent(shareId)}`;
@@ -213,37 +222,37 @@ function buildLiveSharePayload(
       ? Math.ceil(inn.legalBalls / 6)
       : Math.floor(inn.legalBalls / 6) + 1;
   const currentOverNumber = Math.min(oversLimit, Math.max(1, rawOver));
-  const currentOverRuns = Math.max(
-    0,
-    Math.min(
-      200,
-      inn.currentOverDeliveries.reduce((sum, d) => sum + d.totalRuns, 0)
-    )
+  const clampInt = (n: number, max: number) =>
+    Math.max(0, Math.min(max, Math.round(Number(n) || 0)));
+
+  const sliceUnicode = (val: string, maxLen: number): string =>
+    Array.from(val).slice(0, maxLen).join('');
+
+  const safeStr = (val: unknown, fallback: string, maxLen: number): string => {
+    const trimmed = String(val ?? '').trim();
+    return sliceUnicode(trimmed || fallback, maxLen);
+  };
+
+  const currentOverRuns = clampInt(
+    inn.currentOverDeliveries.reduce((sum, d) => sum + (Number(d.totalRuns) || 0), 0),
+    200
   );
 
   const firstInningsSummary =
     inn.inningsNumber === 2 && inn1
-      ? `${getTeamById(match.teams, inn1.battingTeamId).shortName} ${inn1.runs}/${inn1.wickets} (${formatOvers(inn1.legalBalls)})`.slice(
-          0,
+      ? sliceUnicode(
+          `${getTeamById(match.teams, inn1.battingTeamId).shortName} ${inn1.runs}/${inn1.wickets} (${formatOvers(inn1.legalBalls)})`,
           120
         )
       : null;
 
-  const extrasTotal = Math.max(
-    0,
-    Math.min(
-      1000,
-      inn.extras.wide + inn.extras.noball + inn.extras.bye + inn.extras.legbye
-    )
+  const extrasTotal = clampInt(
+    (Number(inn.extras.wide) || 0) +
+      (Number(inn.extras.noball) || 0) +
+      (Number(inn.extras.bye) || 0) +
+      (Number(inn.extras.legbye) || 0),
+    1000
   );
-
-  const clampInt = (n: number, max: number) =>
-    Math.max(0, Math.min(max, Math.round(Number(n) || 0)));
-
-  const safeStr = (val: unknown, fallback: string, maxLen: number): string => {
-    const trimmed = String(val ?? '').trim();
-    return (trimmed || fallback).slice(0, maxLen);
-  };
 
   const striker: LiveShareBatter | null = strikerPlayer
     ? {
@@ -305,7 +314,7 @@ function buildLiveSharePayload(
     matchId: sanitizeId(match.id),
     title: safeStr(match.title, 'MSI Cricket Match', 150),
     tournamentName: match.tournamentName?.trim()
-      ? match.tournamentName.trim().slice(0, 100)
+      ? sliceUnicode(match.tournamentName.trim(), 100)
       : null,
     status: match.status,
     oversLimit,
@@ -315,7 +324,7 @@ function buildLiveSharePayload(
         : null,
     resultText: (() => {
       const clean = formatMatchResultDisplay(match);
-      return clean ? String(clean).slice(0, 300) : null;
+      return clean ? sliceUnicode(String(clean), 300) : null;
     })(),
     currentInningsNumber: inn.inningsNumber === 2 ? 2 : 1,
     battingTeamName: safeStr(battingTeam.name, 'Team 1', 100),
@@ -338,27 +347,81 @@ function buildLiveSharePayload(
     currentOverRuns,
     thisOver: inn.currentOverDeliveries
       .slice(-25)
-      .map((d) => String(d.label || '0').slice(0, 12)),
+      .map((d) => sliceUnicode(String(d.label || '0'), 12)),
   };
 }
 
-function clearStoredShareId(matchId: string): void {
-  const map = readShareMap();
-  if (matchId in map) {
-    delete map[matchId];
-    writeShareMap(map);
+function isFirestoreErrorCode(error: unknown, target: string): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const code = (error as { code?: unknown }).code;
+  if (typeof code === 'string' && code.includes(target)) return true;
+  const msg = (error as { message?: unknown }).message;
+  return typeof msg === 'string' && msg.toLowerCase().includes(target.toLowerCase());
+}
+
+export function classifyLiveShareError(
+  error: unknown,
+  lang: AppLanguage
+): string {
+  const rawMessage = error instanceof Error ? error.message : String(error ?? '');
+  let parsedError = rawMessage;
+  try {
+    const parsed = JSON.parse(rawMessage) as { error?: string };
+    if (typeof parsed?.error === 'string' && parsed.error.trim()) {
+      parsedError = parsed.error;
+    }
+  } catch {
+    // not JSON-wrapped
   }
+
+  const lower = parsedError.toLowerCase();
+
+  if (lower.includes('permission') || lower.includes('insufficient')) {
+    return lang === 'bn'
+      ? 'অনুমতির সমস্যা হয়েছে (permission-denied)। Google অ্যাকাউন্ট থেকে সাইন আউট করে আবার সাইন ইন করুন অথবা পরে চেষ্টা করুন।'
+      : 'Permission was denied by Firestore (permission-denied). Please sign out and sign back in with Google, or check that the database rules are deployed.';
+  }
+  if (lower.includes('unauthenticated')) {
+    return lang === 'bn'
+      ? 'আপনার সাইন-ইন সেশন শেষ হয়ে গেছে। আবার Google দিয়ে সাইন ইন করুন।'
+      : 'Your sign-in session expired. Please sign in with Google again.';
+  }
+  if (lower.includes('quota') || lower.includes('resource-exhausted')) {
+    return lang === 'bn'
+      ? 'দৈনিক Firestore সীমা শেষ হয়ে গেছে। পরে আবার চেষ্টা করুন।'
+      : 'Daily Firestore quota has been reached. Please try again after the quota resets.';
+  }
+  if (
+    lower.includes('offline') ||
+    lower.includes('unavailable') ||
+    lower.includes('network') ||
+    lower.includes('failed to fetch')
+  ) {
+    return lang === 'bn'
+      ? 'ইন্টারনেট সংযোগ বা সার্ভারের সাথে যুক্ত হওয়া যায়নি। সংযোগ দেখে আবার চেষ্টা করুন।'
+      : 'Could not reach the live score server. Check your internet connection and tap Retry.';
+  }
+  if (lower.includes('not-found') || lower.includes('no document to update')) {
+    return lang === 'bn'
+      ? 'আগের লাইভ লিংকটি পাওয়া যায়নি। নতুন লিংক তৈরি করতে আবার চেষ্টা করুন।'
+      : 'The previous live link was not found on the server. Tap Retry to create a new one.';
+  }
+
+  const compact = parsedError.replace(/\s+/g, ' ').trim().slice(0, 140);
+  return lang === 'bn'
+    ? `লাইভ আপডেট চালু করা যায়নি: ${compact || 'অজানা ত্রুটি'}`
+    : `Could not publish live link: ${compact || 'Unknown error'}`;
 }
 
 export async function publishLiveShareSnapshot(
   uid: string,
   shareId: string,
   match: MatchState
-): Promise<void> {
-  const safeShareId = sanitizeId(shareId);
-  const path = `liveShares/${safeShareId}`;
-  const ref = doc(db, 'liveShares', safeShareId);
-  const payload = buildLiveSharePayload(uid, safeShareId, match);
+): Promise<string> {
+  let activeShareId = sanitizeId(shareId);
+  let path = `liveShares/${activeShareId}`;
+  let ref = doc(db, 'liveShares', activeShareId);
+  let payload = buildLiveSharePayload(uid, activeShareId, match);
 
   let exists = knownShareDocs.has(path);
   if (!exists) {
@@ -371,9 +434,12 @@ export async function publishLiveShareSnapshot(
           existingData?.ownerId !== payload.ownerId ||
           existingData?.matchId !== payload.matchId
         ) {
-          // Stale or mismatched local shareId — drop it so a fresh share creates a new doc
-          clearStoredShareId(match.id);
-          return;
+          // Stale or mismatched local shareId — create a brand new doc instead of returning silently
+          activeShareId = createAndStoreFreshShareId(match.id);
+          path = `liveShares/${activeShareId}`;
+          ref = doc(db, 'liveShares', activeShareId);
+          payload = buildLiveSharePayload(uid, activeShareId, match);
+          exists = false;
         }
       }
     } catch (error) {
@@ -388,17 +454,32 @@ export async function publishLiveShareSnapshot(
         updatedAt: serverTimestamp(),
       });
       knownShareDocs.add(path);
+      return activeShareId;
     } catch (error) {
       handleFirestoreError(error, OperationType.CREATE, path);
     }
   } else {
-    knownShareDocs.add(path);
     try {
       await updateDoc(ref, {
         ...payload,
         updatedAt: serverTimestamp(),
       });
+      knownShareDocs.add(path);
+      return activeShareId;
     } catch (error) {
+      if (isFirestoreErrorCode(error, 'not-found')) {
+        knownShareDocs.delete(path);
+        try {
+          await setDoc(ref, {
+            ...payload,
+            updatedAt: serverTimestamp(),
+          });
+          knownShareDocs.add(path);
+          return activeShareId;
+        } catch (createError) {
+          handleFirestoreError(createError, OperationType.CREATE, path);
+        }
+      }
       handleFirestoreError(error, OperationType.UPDATE, path);
     }
   }
