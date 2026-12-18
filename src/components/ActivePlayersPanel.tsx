@@ -8,8 +8,9 @@ import {
   getPlayerById,
   getTeamById,
   isPlayerCaptain,
+  isPlayerViceCaptain,
 } from '../utils/cricketEngine';
-import { CaptainBadge } from './CaptainBadge';
+import { CaptainBadge, ViceCaptainBadge } from './CaptainBadge';
 import { PlayerAvatar } from './PlayerAvatar';
 
 interface ActivePlayersPanelProps {
@@ -115,6 +116,8 @@ export function ActivePlayersPanel({
                   <div className="font-semibold text-white text-xs sm:text-base flex items-center gap-1 min-w-0 leading-tight">
                     <span className="truncate">{striker?.name ?? t.notSelected}</span>
                     {isPlayerCaptain(battingTeam, striker?.id) && <CaptainBadge />}
+                    {isPlayerViceCaptain(battingTeam, striker?.id) &&
+                      !isPlayerCaptain(battingTeam, striker?.id) && <ViceCaptainBadge />}
                   </div>
                   <div className="text-[10px] sm:text-xs text-slate-400 flex items-center gap-1 mt-0.5 min-w-0 leading-tight">
                     <span className="font-bold text-emerald-400 whitespace-nowrap shrink-0">
@@ -178,6 +181,8 @@ export function ActivePlayersPanel({
                   <div className="font-semibold text-slate-200 text-xs sm:text-base flex items-center gap-1 min-w-0 leading-tight">
                     <span className="truncate">{nonStriker?.name ?? t.notSelected}</span>
                     {isPlayerCaptain(battingTeam, nonStriker?.id) && <CaptainBadge />}
+                    {isPlayerViceCaptain(battingTeam, nonStriker?.id) &&
+                      !isPlayerCaptain(battingTeam, nonStriker?.id) && <ViceCaptainBadge />}
                   </div>
                   <div className="text-[10px] sm:text-xs text-slate-400 flex items-center gap-1 mt-0.5 min-w-0 leading-tight">
                     <span className="text-slate-300 whitespace-nowrap shrink-0">
@@ -259,6 +264,8 @@ export function ActivePlayersPanel({
                 <div className="font-semibold text-white text-[0.65rem] sm:text-base flex items-center gap-1 min-w-0 leading-tight">
                   <span className="truncate">{bowler?.name ?? t.selectBowler}</span>
                   {isPlayerCaptain(bowlingTeam, bowler?.id) && <CaptainBadge />}
+                  {isPlayerViceCaptain(bowlingTeam, bowler?.id) &&
+                    !isPlayerCaptain(bowlingTeam, bowler?.id) && <ViceCaptainBadge />}
                 </div>
                 <div className="text-[0.525rem] sm:text-xs text-slate-400 flex items-center gap-1 mt-0.5 truncate leading-tight">
                   <span className="shrink-0">

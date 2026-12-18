@@ -123,30 +123,62 @@ export function mergeCloudTeamsIntoMatch(
   matchTeams: [Team, Team],
   cloudTeams: Team[]
 ): [Team, Team] {
+  // Track authoritative team ownership from cloud so transferred players (e.g. pool_08) never duplicate
+  const cloudOwnerByPlayerId = new Map<string, string>();
+  for (const ct of cloudTeams) {
+    for (const p of ct.players) {
+      cloudOwnerByPlayerId.set(p.id, ct.id);
+    }
+  }
+
   return matchTeams.map((localTeam) => {
     const cloudTeam = cloudTeams.find((ct) => ct.id === localTeam.id);
     if (!cloudTeam) return localTeam;
 
     const cloudPlayerMap = new Map(cloudTeam.players.map((p) => [p.id, p]));
-    const mergedPlayers: Player[] = localTeam.players.map((lp) => {
+    const mergedPlayers: Player[] = [];
+    for (const lp of localTeam.players) {
+      const cloudOwner = cloudOwnerByPlayerId.get(lp.id);
+      if (cloudOwner && cloudOwner !== localTeam.id) {
+        continue;
+      }
       const cp = cloudPlayerMap.get(lp.id);
-      if (!cp) return lp;
+      if (!cp) {
+        mergedPlayers.push(lp);
+        continue;
+      }
       cloudPlayerMap.delete(lp.id);
-      return {
+      mergedPlayers.push({
         ...cp,
         photoUrl: cp.photoUrl || lp.photoUrl,
-      };
-    });
+      });
+    }
 
     for (const extraCloudPlayer of cloudPlayerMap.values()) {
       mergedPlayers.push(extraCloudPlayer);
     }
+
+    const mergedIdSet = new Set(mergedPlayers.map((p) => p.id));
+    const cleanedBench = localTeam.benchPlayerIds?.filter((id) => mergedIdSet.has(id));
+    const nextCaptainId =
+      localTeam.captainId && mergedIdSet.has(localTeam.captainId)
+        ? localTeam.captainId
+        : mergedPlayers[0]?.id;
+    const nextViceCaptainId =
+      localTeam.viceCaptainId &&
+      mergedIdSet.has(localTeam.viceCaptainId) &&
+      localTeam.viceCaptainId !== nextCaptainId
+        ? localTeam.viceCaptainId
+        : undefined;
 
     return {
       ...localTeam,
       name: cloudTeam.name || localTeam.name,
       shortName: cloudTeam.shortName || localTeam.shortName,
       accent: cloudTeam.accent || localTeam.accent,
+      captainId: nextCaptainId,
+      ...(nextViceCaptainId ? { viceCaptainId: nextViceCaptainId } : { viceCaptainId: undefined }),
+      ...(cleanedBench ? { benchPlayerIds: cleanedBench } : {}),
       players: sortPlayersByPoolOrder(mergedPlayers),
     };
   }) as [Team, Team];

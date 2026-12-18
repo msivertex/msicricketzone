@@ -8,8 +8,9 @@ import {
   getPlayerById,
   getTeamById,
   isPlayerCaptain,
+  isPlayerViceCaptain,
 } from '../utils/cricketEngine';
-import { CaptainBadge } from './CaptainBadge';
+import { CaptainBadge, ViceCaptainBadge } from './CaptainBadge';
 import { PlayerAvatar } from './PlayerAvatar';
 
 interface WicketModalProps {
@@ -226,7 +227,12 @@ export function WicketModal({ match, t, onClose, onConfirm }: WicketModalProps) 
                 {activeBowlSquad.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}
-                    {isPlayerCaptain(bowlingTeam, p.id) ? ' (C)' : ''} ({p.role})
+                    {isPlayerCaptain(bowlingTeam, p.id)
+                      ? ' (C)'
+                      : isPlayerViceCaptain(bowlingTeam, p.id)
+                      ? ' (VC)'
+                      : ''}{' '}
+                    ({p.role})
                   </option>
                 ))}
               </select>
@@ -266,6 +272,8 @@ export function WicketModal({ match, t, onClose, onConfirm }: WicketModalProps) 
                           <div className="text-sm font-semibold flex items-center gap-1.5 min-w-0">
                             <span className="truncate">{p.name}</span>
                             {isPlayerCaptain(battingTeam, p.id) && <CaptainBadge />}
+                            {isPlayerViceCaptain(battingTeam, p.id) &&
+                              !isPlayerCaptain(battingTeam, p.id) && <ViceCaptainBadge />}
                           </div>
                           <div className="text-[11px] text-slate-400">
                             {p.role} · {t.ageLabel} {p.age}

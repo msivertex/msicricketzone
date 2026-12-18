@@ -29,8 +29,9 @@ import {
   getSquadShortfall,
   isPlayerCaptain,
   isPlayerOnBench,
+  isPlayerViceCaptain,
 } from '../utils/cricketEngine';
-import { CaptainBadge } from './CaptainBadge';
+import { CaptainBadge, ViceCaptainBadge } from './CaptainBadge';
 import { PlayerAvatar } from './PlayerAvatar';
 import { PlayerProfileModal } from './PlayerProfileModal';
 
@@ -40,6 +41,11 @@ interface SquadDirectoryTabProps {
   language: AppLanguage;
   t: Translations;
   onUpdateTeam: (teamId: string, name: string, shortName: string) => void;
+  onUpdateTeamLeadership: (
+    teamId: string,
+    captainId: string,
+    viceCaptainId?: string
+  ) => void;
   onSavePlayer: (teamId: string, player: Player, isNew: boolean) => void;
   onDeletePlayer: (teamId: string, playerId: string) => void;
 }
@@ -90,6 +96,7 @@ export function SquadDirectoryTab({
   language,
   t,
   onUpdateTeam,
+  onUpdateTeamLeadership,
   onSavePlayer,
   onDeletePlayer,
 }: SquadDirectoryTabProps) {
@@ -292,7 +299,7 @@ export function SquadDirectoryTab({
       })()}
 
       {/* Team Info Editor Bar */}
-      <div className="rounded-2xl bg-[#0e1613] border border-white/10 p-4">
+      <div className="rounded-2xl bg-[#0e1613] border border-white/10 p-4 space-y-3.5">
         {editingTeam ? (
           <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-end">
             <div className="flex-1">
@@ -355,6 +362,68 @@ export function SquadDirectoryTab({
             </button>
           </div>
         )}
+
+        {/* Manual Captain & Vice Captain Selectors */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-white/10">
+          <div>
+            <label
+              htmlFor="squad-captain-select"
+              className="block text-[11px] font-semibold text-amber-300 mb-1"
+            >
+              {t.captainLabel} (C)
+            </label>
+            <select
+              id="squad-captain-select"
+              value={activeTeam.captainId ?? ''}
+              onChange={(e) => {
+                const nextCap = e.target.value;
+                const nextVc =
+                  activeTeam.viceCaptainId === nextCap
+                    ? undefined
+                    : activeTeam.viceCaptainId;
+                onUpdateTeamLeadership(activeTeam.id, nextCap, nextVc);
+              }}
+              className="w-full min-h-[40px] rounded-xl bg-[#15201c] border border-white/15 px-3 text-xs sm:text-sm text-white focus:outline-none focus:border-amber-400"
+            >
+              <option value="">{t.notSelected}</option>
+              {activeTeam.players.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name} ({p.role})
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label
+              htmlFor="squad-vice-captain-select"
+              className="block text-[11px] font-semibold text-sky-300 mb-1"
+            >
+              {t.viceCaptainLabel} (VC)
+            </label>
+            <select
+              id="squad-vice-captain-select"
+              value={activeTeam.viceCaptainId ?? ''}
+              onChange={(e) => {
+                const nextVc = e.target.value || undefined;
+                const nextCap =
+                  nextVc && activeTeam.captainId === nextVc
+                    ? ''
+                    : activeTeam.captainId ?? '';
+                onUpdateTeamLeadership(activeTeam.id, nextCap, nextVc);
+              }}
+              className="w-full min-h-[40px] rounded-xl bg-[#15201c] border border-white/15 px-3 text-xs sm:text-sm text-white focus:outline-none focus:border-sky-400"
+            >
+              <option value="">{t.notSelected}</option>
+              {activeTeam.players
+                .filter((p) => p.id !== activeTeam.captainId)
+                .map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} ({p.role})
+                  </option>
+                ))}
+            </select>
+          </div>
+        </div>
       </div>
 
       {/* Player Search Box (works for both teams) */}
@@ -442,6 +511,8 @@ export function SquadDirectoryTab({
                         {player.name}
                       </h3>
                       {isPlayerCaptain(activeTeam, player.id) && <CaptainBadge />}
+                      {isPlayerViceCaptain(activeTeam, player.id) &&
+                        !isPlayerCaptain(activeTeam, player.id) && <ViceCaptainBadge />}
                       {isPlayerOnBench(activeTeam, index, match.rules.playersPerSide) && (
                         <span className="px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-500/35 text-[9px] font-bold text-sky-300 uppercase shrink-0">
                           {t.benchShortLabel}

@@ -6,13 +6,14 @@ import {
   Translations,
 } from '../i18n/translations';
 import { Player } from '../types/cricket';
-import { CaptainBadge } from './CaptainBadge';
+import { CaptainBadge, ViceCaptainBadge } from './CaptainBadge';
 import { PlayerAvatar } from './PlayerAvatar';
 
 export interface DraftSquadAssignment {
   playingIds: string[];
   benchIds: string[];
   captainId: string;
+  viceCaptainId: string;
   playingSize: number;
 }
 
@@ -112,6 +113,12 @@ export function SelectPlayersModal({
       currentTeam.captainId === playerId && isAlreadyPlaying
         ? nextPlaying[0] ?? ''
         : currentTeam.captainId || nextPlaying[0] || '';
+    const nextViceCaptain =
+      currentTeam.viceCaptainId === playerId && isAlreadyPlaying
+        ? ''
+        : currentTeam.viceCaptainId === nextCaptain
+        ? ''
+        : currentTeam.viceCaptainId;
 
     updateSides(
       {
@@ -119,6 +126,7 @@ export function SelectPlayersModal({
         playingIds: nextPlaying,
         benchIds: nextBench,
         captainId: nextCaptain,
+        viceCaptainId: nextViceCaptain,
       },
       otherTeam
     );
@@ -145,6 +153,12 @@ export function SelectPlayersModal({
       currentTeam.captainId === playerId && !isBench
         ? nextPlaying[0] ?? ''
         : currentTeam.captainId || nextPlaying[0] || '';
+    const nextViceCaptain =
+      currentTeam.viceCaptainId === playerId && !isBench
+        ? ''
+        : currentTeam.viceCaptainId === nextCaptain
+        ? ''
+        : currentTeam.viceCaptainId;
 
     updateSides(
       {
@@ -152,6 +166,7 @@ export function SelectPlayersModal({
         playingIds: nextPlaying,
         benchIds: nextBench,
         captainId: nextCaptain,
+        viceCaptainId: nextViceCaptain,
       },
       otherTeam
     );
@@ -173,12 +188,60 @@ export function SelectPlayersModal({
       nextPlaying.push(playerId);
     }
 
+    const nextViceCaptain =
+      currentTeam.viceCaptainId === playerId || !nextPlaying.includes(currentTeam.viceCaptainId)
+        ? ''
+        : currentTeam.viceCaptainId;
+
     updateSides(
       {
         ...currentTeam,
         playingIds: nextPlaying,
         benchIds: nextBench,
         captainId: playerId,
+        viceCaptainId: nextViceCaptain,
+      },
+      otherTeam
+    );
+  };
+
+  const toggleViceCaptain = (playerId: string) => {
+    if (otherAllSet.has(playerId)) return;
+    if (currentTeam.captainId === playerId) return;
+
+    if (currentTeam.viceCaptainId === playerId) {
+      updateSides(
+        {
+          ...currentTeam,
+          viceCaptainId: '',
+        },
+        otherTeam
+      );
+      return;
+    }
+
+    const nextPlaying = [...currentTeam.playingIds];
+    const nextBench = currentTeam.benchIds.filter((id) => id !== playerId);
+
+    if (!nextPlaying.includes(playerId)) {
+      if (nextPlaying.length >= currentTeam.playingSize) {
+        const demoted = nextPlaying.pop();
+        if (demoted) nextBench.push(demoted);
+      }
+      nextPlaying.push(playerId);
+    }
+
+    const nextCaptain = nextPlaying.includes(currentTeam.captainId)
+      ? currentTeam.captainId
+      : nextPlaying.find((id) => id !== playerId) ?? '';
+
+    updateSides(
+      {
+        ...currentTeam,
+        playingIds: nextPlaying,
+        benchIds: nextBench,
+        captainId: nextCaptain,
+        viceCaptainId: playerId,
       },
       otherTeam
     );
@@ -347,6 +410,9 @@ export function SelectPlayersModal({
             const isOther = isOtherPlaying || isOtherBench;
             const isCap = currentTeam.captainId === p.id && isPlaying;
             const isOtherCap = otherTeam.captainId === p.id && isOtherPlaying;
+            const isVC = currentTeam.viceCaptainId === p.id && isPlaying && !isCap;
+            const isOtherVC =
+              otherTeam.viceCaptainId === p.id && isOtherPlaying && !isOtherCap;
 
             return (
               <div
@@ -410,6 +476,7 @@ export function SelectPlayersModal({
                         {p.name}
                       </span>
                       {(isCap || isOtherCap) && <CaptainBadge />}
+                      {(isVC || isOtherVC) && <ViceCaptainBadge />}
                       {isOther && (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-rose-500/20 border border-rose-400/40 text-[10px] font-bold text-rose-200 bn-text shrink-0 whitespace-nowrap">
                           <Lock className="w-2.5 h-2.5 shrink-0" />
@@ -468,6 +535,28 @@ export function SelectPlayersModal({
                   >
                     <Crown className="w-3 h-3 shrink-0" />
                     <span>{isCap ? 'C' : t.setCaptain}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={isOther || isCap}
+                    onClick={() => toggleViceCaptain(p.id)}
+                    title={
+                      isOther
+                        ? t.lockedInOtherTeamHint
+                        : isVC
+                        ? t.clearViceCaptain
+                        : t.setViceCaptain
+                    }
+                    className={`min-h-[32px] px-2.5 rounded-lg border text-[11px] font-bold flex items-center gap-1 transition-colors whitespace-nowrap bn-text ${
+                      isOther || isCap
+                        ? 'bg-white/[0.03] border-white/5 text-slate-500 cursor-not-allowed opacity-60'
+                        : isVC
+                        ? 'bg-sky-400 text-slate-950 border-sky-200 cursor-pointer'
+                        : 'bg-white/5 hover:bg-sky-500/20 border-white/10 text-sky-300 cursor-pointer'
+                    }`}
+                  >
+                    <span>{isVC ? 'VC' : t.setViceCaptain}</span>
                   </button>
                 </div>
               </div>

@@ -21,7 +21,7 @@ import {
   StatsPeriod,
 } from '../utils/cricketEngine';
 import { exportPlayerProfilePdf } from '../utils/pdfExporter';
-import { CaptainBadge } from './CaptainBadge';
+import { CaptainBadge, ViceCaptainBadge } from './CaptainBadge';
 import { PlayerAvatar } from './PlayerAvatar';
 
 interface PlayerProfileModalProps {
@@ -574,6 +574,7 @@ export function PlayerProfileModal({
                             {m.playerTeamShort}
                           </span>
                           {m.isCaptain && <CaptainBadge />}
+                          {m.isViceCaptain && !m.isCaptain && <ViceCaptainBadge />}
                           <span className="text-slate-400 font-normal text-xs">
                             {t.vs} {m.opponentTeamShort}
                           </span>
@@ -717,6 +718,7 @@ export function PlayerProfileModal({
                               <span className="inline-flex items-center gap-1 font-mono-num font-bold text-emerald-300">
                                 {m.playerTeamShort}
                                 {m.isCaptain && <CaptainBadge />}
+                                {m.isViceCaptain && !m.isCaptain && <ViceCaptainBadge />}
                               </span>
                             </td>
                             <td className="py-2.5 px-2 font-mono-num text-slate-300 whitespace-nowrap">

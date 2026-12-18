@@ -7,7 +7,7 @@ import {
 } from '../i18n/translations';
 import { MatchRules, MatchToss, Player, Team } from '../types/cricket';
 import { MATCH_OVER_PRESETS } from '../utils/cricketEngine';
-import { CaptainBadge } from './CaptainBadge';
+import { CaptainBadge, ViceCaptainBadge } from './CaptainBadge';
 import { CoinTossStage } from './CoinTossStage';
 import {
   DraftSquadAssignment,
@@ -54,7 +54,13 @@ function buildInitialDraft(team: Team, fallbackSize: number): DraftSquadAssignme
     team.captainId && playingIds.includes(team.captainId)
       ? team.captainId
       : playingIds[0] ?? '';
-  return { playingIds, benchIds, captainId, playingSize: size };
+  const viceCaptainId =
+    team.viceCaptainId &&
+    playingIds.includes(team.viceCaptainId) &&
+    team.viceCaptainId !== captainId
+      ? team.viceCaptainId
+      : '';
+  return { playingIds, benchIds, captainId, viceCaptainId, playingSize: size };
 }
 
 export function NewMatchModal({
@@ -133,6 +139,11 @@ export function NewMatchModal({
       players: [...playing, ...bench],
       playingSize: draft1.playingSize,
       captainId: draft1.captainId || playing[0]?.id,
+      viceCaptainId:
+        draft1.viceCaptainId &&
+        draft1.viceCaptainId !== (draft1.captainId || playing[0]?.id)
+          ? draft1.viceCaptainId
+          : undefined,
       benchPlayerIds: bench.map((p) => p.id),
     };
   }, [teams, draft1, poolMap, team1Name, team1Short]);
@@ -151,6 +162,11 @@ export function NewMatchModal({
       players: [...playing, ...bench],
       playingSize: draft2.playingSize,
       captainId: draft2.captainId || playing[0]?.id,
+      viceCaptainId:
+        draft2.viceCaptainId &&
+        draft2.viceCaptainId !== (draft2.captainId || playing[0]?.id)
+          ? draft2.viceCaptainId
+          : undefined,
       benchPlayerIds: bench.map((p) => p.id),
     };
   }, [teams, draft2, poolMap, team2Name, team2Short]);
@@ -219,6 +235,12 @@ export function NewMatchModal({
             captainId: keep.includes(prev.captainId)
               ? prev.captainId
               : keep[0] ?? '',
+            viceCaptainId:
+              keep.includes(prev.viceCaptainId) &&
+              prev.viceCaptainId !==
+                (keep.includes(prev.captainId) ? prev.captainId : keep[0] ?? '')
+                ? prev.viceCaptainId
+                : '',
           };
         }
         return { ...prev, playingSize: newSize };
@@ -236,6 +258,12 @@ export function NewMatchModal({
             captainId: keep.includes(prev.captainId)
               ? prev.captainId
               : keep[0] ?? '',
+            viceCaptainId:
+              keep.includes(prev.viceCaptainId) &&
+              prev.viceCaptainId !==
+                (keep.includes(prev.captainId) ? prev.captainId : keep[0] ?? '')
+                ? prev.viceCaptainId
+                : '',
           };
         }
         return { ...prev, playingSize: newSize };
@@ -309,6 +337,8 @@ export function NewMatchModal({
 
   const captain1 = poolMap.get(draft1.captainId);
   const captain2 = poolMap.get(draft2.captainId);
+  const viceCaptain1 = draft1.viceCaptainId ? poolMap.get(draft1.viceCaptainId) : undefined;
+  const viceCaptain2 = draft2.viceCaptainId ? poolMap.get(draft2.viceCaptainId) : undefined;
 
   return (
     <div
@@ -522,6 +552,7 @@ export function NewMatchModal({
                       setShort: setTeam1Short,
                       draft: draft1,
                       captain: captain1,
+                      viceCaptain: viceCaptain1,
                       borderClass: 'border-emerald-500/35',
                       textClass: 'text-emerald-300',
                     },
@@ -534,6 +565,7 @@ export function NewMatchModal({
                       setShort: setTeam2Short,
                       draft: draft2,
                       captain: captain2,
+                      viceCaptain: viceCaptain2,
                       borderClass: 'border-amber-500/35',
                       textClass: 'text-amber-300',
                     },
@@ -594,17 +626,30 @@ export function NewMatchModal({
                       </select>
                     </div>
 
-                    <div className="flex items-center gap-1.5 text-[11px] text-slate-300 pt-1 border-t border-white/5 min-w-0">
-                      <Crown className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                      <span className="text-slate-400 shrink-0">{t.captainLabel}:</span>
-                      {tm.captain ? (
-                        <span className="font-semibold text-white flex items-center gap-1 min-w-0">
-                          <span className="truncate">{tm.captain.name}</span>
-                          <CaptainBadge />
-                        </span>
-                      ) : (
-                        <span className="text-slate-500">{t.notSelected}</span>
-                      )}
+                    <div className="space-y-1 pt-1 border-t border-white/5">
+                      <div className="flex items-center gap-1.5 text-[11px] text-slate-300 min-w-0">
+                        <Crown className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                        <span className="text-slate-400 shrink-0">{t.captainLabel}:</span>
+                        {tm.captain ? (
+                          <span className="font-semibold text-white flex items-center gap-1 min-w-0">
+                            <span className="truncate">{tm.captain.name}</span>
+                            <CaptainBadge />
+                          </span>
+                        ) : (
+                          <span className="text-slate-500">{t.notSelected}</span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1.5 text-[11px] text-slate-300 min-w-0">
+                        <span className="text-slate-400 shrink-0">{t.viceCaptainLabel}:</span>
+                        {tm.viceCaptain ? (
+                          <span className="font-semibold text-white flex items-center gap-1 min-w-0">
+                            <span className="truncate">{tm.viceCaptain.name}</span>
+                            <ViceCaptainBadge />
+                          </span>
+                        ) : (
+                          <span className="text-slate-500">{t.notSelected}</span>
+                        )}
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -707,6 +752,7 @@ export function NewMatchModal({
                   {builtTeams.map((tm) => {
                     const active = tm.id === battingTeam.id;
                     const cap = poolMap.get(tm.captainId ?? '');
+                    const vc = tm.viceCaptainId ? poolMap.get(tm.viceCaptainId) : undefined;
                     return (
                       <button
                         key={tm.id}
@@ -726,9 +772,10 @@ export function NewMatchModal({
                           </span>
                         </div>
                         <div className="text-xs sm:text-sm truncate">{tm.name}</div>
-                        {cap && (
-                          <div className="text-[10px] text-amber-300 truncate mt-0.5">
-                            C: {cap.name}
+                        {(cap || vc) && (
+                          <div className="text-[10px] truncate mt-0.5 flex flex-wrap gap-x-2">
+                            {cap && <span className="text-amber-300">C: {cap.name}</span>}
+                            {vc && <span className="text-sky-300">VC: {vc.name}</span>}
                           </div>
                         )}
                       </button>
@@ -750,7 +797,11 @@ export function NewMatchModal({
                     {batPlayingPlayers.map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.name}
-                        {battingTeam.captainId === p.id ? ' (C)' : ''}
+                        {battingTeam.captainId === p.id
+                          ? ' (C)'
+                          : battingTeam.viceCaptainId === p.id
+                          ? ' (VC)'
+                          : ''}
                       </option>
                     ))}
                   </select>
@@ -767,7 +818,11 @@ export function NewMatchModal({
                     {batPlayingPlayers.map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.name}
-                        {battingTeam.captainId === p.id ? ' (C)' : ''}
+                        {battingTeam.captainId === p.id
+                          ? ' (C)'
+                          : battingTeam.viceCaptainId === p.id
+                          ? ' (VC)'
+                          : ''}
                       </option>
                     ))}
                   </select>
@@ -786,7 +841,12 @@ export function NewMatchModal({
                   {bowlPlayingPlayers.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name}
-                      {bowlingTeam.captainId === p.id ? ' (C)' : ''} ({p.role})
+                      {bowlingTeam.captainId === p.id
+                        ? ' (C)'
+                        : bowlingTeam.viceCaptainId === p.id
+                        ? ' (VC)'
+                        : ''}{' '}
+                      ({p.role})
                     </option>
                   ))}
                 </select>

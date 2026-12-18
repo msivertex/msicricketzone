@@ -40,6 +40,7 @@ import { WelcomeScreen } from './components/WelcomeScreen';
 import { WicketModal } from './components/WicketModal';
 import { BRAND_LOGO_URL } from './constants/brand';
 import {
+  applyRosterV4MigrationToTeams,
   createDemoMatchWithUndo,
   isLegacyPlayerId,
   matchHasLegacyPlayers,
@@ -117,10 +118,53 @@ function upsertMatchInHistory(history: MatchState[], match: MatchState): MatchSt
   return copy;
 }
 
+const ROSTER_V4_MIGRATED_KEY_PREFIX = 'msi_roster_v4_migrated_';
+
+function isRosterV4Migrated(scope: string): boolean {
+  try {
+    return localStorage.getItem(`${ROSTER_V4_MIGRATED_KEY_PREFIX}${scope}`) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function markRosterV4Migrated(scope: string): void {
+  try {
+    localStorage.setItem(`${ROSTER_V4_MIGRATED_KEY_PREFIX}${scope}`, '1');
+  } catch {
+    // ignore storage access errors
+  }
+}
+
+function migrateWorkspaceRosterV4(
+  data: AccountWorkspaceData,
+  scope: string
+): AccountWorkspaceData {
+  if (isRosterV4Migrated(scope)) return data;
+  const result = applyRosterV4MigrationToTeams(data.match.teams);
+  markRosterV4Migrated(scope);
+  if (!result.changed) return data;
+  const nextMatch: MatchState = {
+    ...data.match,
+    teams: result.teams,
+  };
+  return {
+    ...data,
+    match: nextMatch,
+    matchHistory:
+      data.match.status !== 'completed'
+        ? upsertMatchInHistory(data.matchHistory, nextMatch)
+        : data.matchHistory,
+  };
+}
+
 function buildInitialGuestWorkspace(): AccountWorkspaceData {
   const local = loadLocalAccountWorkspace(null);
-  if (local) return local;
+  if (local) {
+    return migrateWorkspaceRosterV4(local, 'guest');
+  }
   const demo = createDemoMatchWithUndo();
+  markRosterV4Migrated('guest');
   return {
     language: 'en',
     match: demo.match,
@@ -420,6 +464,8 @@ function ScorerApp() {
         let effectiveCloudTeams = cloudTeams;
         let effectiveCloudMatches = cloudMatches;
 
+        const wasV4Migrated = isRosterV4Migrated(firebaseUser.uid);
+
         if (hasLegacyCloudPlayers && !hasNewPoolPlayers) {
           // Delete stale legacy default player docs from Firestore
           for (const legacyP of cloudAllPlayers) {
@@ -452,14 +498,42 @@ function ScorerApp() {
               (m) => !(m.id === 'match_demo_001' && matchHasLegacyPlayers(m))
             ),
           ];
+          markRosterV4Migrated(firebaseUser.uid);
         } else if (!cloudTeams) {
-          // Seed clean 29-player teams & players on first sign-in for this account
+          // Seed clean 34-player teams & players on first sign-in for this account
           for (const team of seedSource.match.teams) {
             await syncTeamToCloud(firebaseUser.uid, team);
             for (const player of team.players) {
               await syncPlayerToCloud(firebaseUser.uid, player, team.id);
             }
           }
+          markRosterV4Migrated(firebaseUser.uid);
+        } else if (
+          effectiveCloudTeams &&
+          effectiveCloudTeams.length === 2 &&
+          !wasV4Migrated
+        ) {
+          // Safe one-time migration to Roster v4 (FF 16, CR 18, renames + 5 added players)
+          const mig = applyRosterV4MigrationToTeams(
+            effectiveCloudTeams as [Team, Team]
+          );
+          if (mig.changed) {
+            for (const tid of mig.changedTeamIds) {
+              const tm = mig.teams.find((tItem) => tItem.id === tid);
+              if (tm) {
+                await syncTeamToCloud(firebaseUser.uid, tm);
+              }
+            }
+            for (const item of mig.changedPlayers) {
+              await syncPlayerToCloud(
+                firebaseUser.uid,
+                item.player,
+                item.teamId
+              );
+            }
+            effectiveCloudTeams = mig.teams;
+          }
+          markRosterV4Migrated(firebaseUser.uid);
         }
 
         // Merge cloud matches with local account matches (excluding legacy demo match)
@@ -493,7 +567,7 @@ function ScorerApp() {
           seedSource.match;
 
         // Merge cloudTeams into latestMatch if cloud has updated squad/player records
-        const resolvedMatch: MatchState =
+        const mergedMatch: MatchState =
           effectiveCloudTeams && effectiveCloudTeams.length === 2
             ? {
                 ...latestMatch,
@@ -504,6 +578,15 @@ function ScorerApp() {
               }
             : latestMatch;
 
+        // Apply one-time v4 roster updates to active non-completed match when migrating
+        const resolvedMatch: MatchState =
+          !wasV4Migrated && mergedMatch.status !== 'completed'
+            ? {
+                ...mergedMatch,
+                teams: applyRosterV4MigrationToTeams(mergedMatch.teams).teams,
+              }
+            : mergedMatch;
+
         skipNextCloudSaveRef.current = true;
         setWorkspace({
           language: normalizeLanguage(cloudLang || seedSource.language),
@@ -512,7 +595,11 @@ function ScorerApp() {
           matchHistory: mergedHistory,
         });
         setSyncStatus('saved_gmail');
-      } catch {
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (/quota|resource-exhausted/i.test(msg)) {
+          console.error('Firestore quota exceeded during sync:', msg);
+        }
         setSyncStatus('offline_synced');
       }
     });
@@ -786,6 +873,32 @@ function ScorerApp() {
         setSyncStatus('offline_synced')
       );
     }
+  };
+
+  const handleUpdateTeamLeadership = (
+    teamId: string,
+    captainId: string,
+    viceCaptainId?: string
+  ) => {
+    setWorkspace((prev) => {
+      const nextTeams = prev.match.teams.map((tItem) => {
+        if (tItem.id !== teamId) return tItem;
+        const cleanCap = captainId || undefined;
+        const cleanVc =
+          viceCaptainId && viceCaptainId !== cleanCap ? viceCaptainId : undefined;
+        return {
+          ...tItem,
+          captainId: cleanCap,
+          viceCaptainId: cleanVc,
+        };
+      }) as [Team, Team];
+      const nextMatch = { ...prev.match, teams: nextTeams };
+      return {
+        ...prev,
+        match: nextMatch,
+        matchHistory: upsertMatchInHistory(prev.matchHistory, nextMatch),
+      };
+    });
   };
 
   const handleSavePlayer = (
@@ -1384,6 +1497,7 @@ function ScorerApp() {
             language={language}
             t={t}
             onUpdateTeam={handleUpdateTeam}
+            onUpdateTeamLeadership={handleUpdateTeamLeadership}
             onSavePlayer={handleSavePlayer}
             onDeletePlayer={handleDeletePlayer}
           />

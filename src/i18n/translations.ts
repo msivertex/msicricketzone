@@ -224,6 +224,9 @@ export interface Translations {
   unassignedLabel: string;
   captainLabel: string;
   setCaptain: string;
+  viceCaptainLabel: string;
+  setViceCaptain: string;
+  clearViceCaptain: string;
   team1Label: string;
   team2Label: string;
   playingCountSuffix: string;
@@ -671,8 +674,8 @@ const RAW_DICTIONARY: Record<keyof Translations, [string, string]> = {
   selectPlayersBtn: ['Select Players', 'খেলোয়াড় বাছুন'],
   checklistTitle: ['Select Match Squads', 'ম্যাচের স্কোয়াড বাছুন'],
   checklistSub: [
-    'Assign players from your saved pool to Team 1, Team 2, Bench, and set Captains',
-    'সংরক্ষিত তালিকা থেকে দল ১, দল ২, বেঞ্চ ও ক্যাপ্টেন নির্ধারণ করুন',
+    'Assign players from your saved pool to Forensic Fighters, Combined Riders, Bench, Captain & Vice Captain',
+    'সংরক্ষিত তালিকা থেকে Forensic Fighters, Combined Riders, বেঞ্চ, ক্যাপ্টেন ও সহ-অধিনায়ক নির্ধারণ করুন',
   ],
   searchPlayersPlaceholder: ['Search players by name or role...', 'নাম বা ভূমিকা দিয়ে খুঁজুন...'],
   playingBadge: ['Playing', 'মূল একাদশ'],
@@ -680,6 +683,9 @@ const RAW_DICTIONARY: Record<keyof Translations, [string, string]> = {
   unassignedLabel: ['Pool', 'তালিকায়'],
   captainLabel: ['Captain', 'ক্যাপ্টেন'],
   setCaptain: ['Set C', 'ক্যাপ্টেন করুন'],
+  viceCaptainLabel: ['Vice Captain', 'সহ-অধিনায়ক'],
+  setViceCaptain: ['Set VC', 'VC করুন'],
+  clearViceCaptain: ['Remove VC', 'VC বাদ'],
   team1Label: ['Team 1', 'দল ১'],
   team2Label: ['Team 2', 'দল ২'],
   playingCountSuffix: ['playing', 'জন মূল'],

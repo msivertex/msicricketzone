@@ -16,9 +16,10 @@ import {
   getPlayerById,
   getTeamById,
   isPlayerCaptain,
+  isPlayerViceCaptain,
 } from '../utils/cricketEngine';
 import { exportMatchScorecardPdf } from '../utils/pdfExporter';
-import { CaptainBadge } from './CaptainBadge';
+import { CaptainBadge, ViceCaptainBadge } from './CaptainBadge';
 import { MatchChartsSection } from './MatchChartsSection';
 import { MatchCommentarySection } from './MatchCommentarySection';
 import { PlayerAvatar } from './PlayerAvatar';
@@ -228,6 +229,8 @@ export function ScorecardTab({ match, t }: ScorecardTabProps) {
                               {player?.name ?? 'Batter'}
                             </span>
                             {isPlayerCaptain(battingTeam, pid) && <CaptainBadge />}
+                            {isPlayerViceCaptain(battingTeam, pid) &&
+                              !isPlayerCaptain(battingTeam, pid) && <ViceCaptainBadge />}
                             {pid === inn.strikerId && !inn.isCompleted && (
                               <span className="text-emerald-400 text-xs font-bold">
                                 *
@@ -280,7 +283,11 @@ export function ScorecardTab({ match, t }: ScorecardTabProps) {
               <span className="text-slate-300 font-medium">{t.didNotBat}: </span>
               {didNotBat
                 .map((p) =>
-                  isPlayerCaptain(battingTeam, p.id) ? `${p.name} (C)` : p.name
+                  isPlayerCaptain(battingTeam, p.id)
+                    ? `${p.name} (C)`
+                    : isPlayerViceCaptain(battingTeam, p.id)
+                    ? `${p.name} (VC)`
+                    : p.name
                 )
                 .join(', ')}
             </div>
@@ -358,6 +365,8 @@ export function ScorecardTab({ match, t }: ScorecardTabProps) {
                               {bowler?.name ?? 'Bowler'}
                             </span>
                             {isPlayerCaptain(bowlingTeam, bid) && <CaptainBadge />}
+                            {isPlayerViceCaptain(bowlingTeam, bid) &&
+                              !isPlayerCaptain(bowlingTeam, bid) && <ViceCaptainBadge />}
                           </div>
                           <div className="text-[11px] text-slate-400">
                             {bowler?.bowlingStyle !== 'None'

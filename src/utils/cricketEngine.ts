@@ -86,6 +86,11 @@ export function isPlayerCaptain(team: Team, playerId: string | null | undefined)
   return team.captainId === playerId;
 }
 
+export function isPlayerViceCaptain(team: Team, playerId: string | null | undefined): boolean {
+  if (!playerId) return false;
+  return team.viceCaptainId === playerId;
+}
+
 export function sortPlayersByPoolOrder(players: Player[]): Player[] {
   const getOrder = (p: Player): number => {
     const match = /^pool_(\d+)$/.exec(p.id);
@@ -1129,6 +1134,7 @@ export interface PlayerMatchAppearance {
   opponentTeamName: string;
   opponentTeamShort: string;
   isCaptain: boolean;
+  isViceCaptain?: boolean;
   batted: boolean;
   runs: number;
   balls: number;
@@ -1327,6 +1333,7 @@ export function getPlayerDetailedBreakdown(
       opponentTeamName: oppTeam.name,
       opponentTeamShort: oppTeam.shortName,
       isCaptain: playerTeam.captainId === playerId,
+      isViceCaptain: playerTeam.viceCaptainId === playerId,
       batted,
       runs,
       balls,

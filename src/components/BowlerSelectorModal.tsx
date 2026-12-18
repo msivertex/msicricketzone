@@ -12,8 +12,9 @@ import {
   getBowlerCompletedOvers,
   getTeamById,
   isPlayerCaptain,
+  isPlayerViceCaptain,
 } from '../utils/cricketEngine';
-import { CaptainBadge } from './CaptainBadge';
+import { CaptainBadge, ViceCaptainBadge } from './CaptainBadge';
 import { PlayerAvatar } from './PlayerAvatar';
 
 interface BowlerSelectorModalProps {
@@ -120,6 +121,8 @@ export function BowlerSelectorModal({
                     <div className="text-sm font-semibold flex items-center gap-1.5 min-w-0">
                       <span className="truncate">{p.name}</span>
                       {isPlayerCaptain(bowlingTeam, p.id) && <CaptainBadge />}
+                      {isPlayerViceCaptain(bowlingTeam, p.id) &&
+                        !isPlayerCaptain(bowlingTeam, p.id) && <ViceCaptainBadge />}
                     </div>
                     <div className="text-[11px] text-slate-400">
                       {p.bowlingStyle !== 'None' ? p.bowlingStyle : p.role} ·{' '}
