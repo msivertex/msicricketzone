@@ -305,20 +305,20 @@ service cloud.firestore {
 
       allow create: if isValidId(shareId)
         && shareId.size() >= 4
-        && isVerifiedOwner(incoming().ownerId)
+        && isOwner(incoming().ownerId)
         && isValidLiveShare(incoming(), shareId)
         && incoming().updatedAt == request.time;
 
       allow update: if isValidId(shareId)
         && shareId.size() >= 4
-        && isVerifiedOwner(existing().ownerId)
+        && isOwner(existing().ownerId)
         && isValidLiveShare(incoming(), shareId)
         && incoming().shareId == existing().shareId
         && incoming().ownerId == existing().ownerId
         && incoming().matchId == existing().matchId
         && incoming().updatedAt == request.time;
 
-      allow delete: if isValidId(shareId) && isVerifiedOwner(existing().ownerId);
+      allow delete: if isValidId(shareId) && isOwner(existing().ownerId);
     }
   }
 }
