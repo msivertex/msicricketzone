@@ -36,6 +36,7 @@ import { ScoringConsole } from './components/ScoringConsole';
 import { ShareLiveModal } from './components/ShareLiveModal';
 import { SquadDirectoryTab } from './components/SquadDirectoryTab';
 import { StartInningsModal } from './components/StartInningsModal';
+import { StartMatchHome } from './components/StartMatchHome';
 import { WelcomeScreen } from './components/WelcomeScreen';
 import { WicketModal } from './components/WicketModal';
 import { BRAND_LOGO_URL } from './constants/brand';
@@ -167,12 +168,15 @@ function createFreshWorkspace(
 ): AccountWorkspaceData {
   const demo = createDemoMatchWithUndo();
   markRosterV4Migrated(ownerUid ?? 'guest');
+  // Backing template holds the default FF (16) / CR (18) squad pool and default rules only.
+  // No match is active until the user explicitly starts or resumes one.
   return {
     ownerUid: ownerUid ?? 'guest',
+    hasStartedMatch: false,
     language,
     match: demo.match,
-    undoStack: demo.undoStack,
-    matchHistory: [demo.match],
+    undoStack: [],
+    matchHistory: [],
   };
 }
 
@@ -280,9 +284,9 @@ function ScorerApp() {
     });
   }, [workspace, user, authReady, guestAccepted]);
 
-  // Debounced Firestore sync when signed in
+  // Debounced Firestore sync when signed in and a real match is active
   useEffect(() => {
-    if (!authReady || !user) return;
+    if (!authReady || !user || !workspace.hasStartedMatch) return;
     if (skipNextCloudSaveRef.current) {
       skipNextCloudSaveRef.current = false;
       return;
@@ -311,12 +315,13 @@ function ScorerApp() {
         window.clearTimeout(cloudSaveTimerRef.current);
       }
     };
-  }, [match, user, authReady]);
+  }, [match, user, authReady, workspace.hasStartedMatch]);
 
   // Flush queued live-share updates immediately (serializes concurrent writes so no ball is lost)
   const flushLiveShare = useCallback(
     async (overrideMatch?: MatchState) => {
       if (!authReady || !user || !navigator.onLine) return;
+      if (!workspaceRef.current.hasStartedMatch) return;
       if (activeAuthUidRef.current !== user.uid) return;
       const targetMatch = overrideMatch ?? liveSharePendingMatchRef.current;
       if (!targetMatch) return;
@@ -349,7 +354,7 @@ function ScorerApp() {
 
   // Keep already-shared live links updated within ~1-2s on every scored ball
   useEffect(() => {
-    if (!authReady || !user) return;
+    if (!authReady || !user || !workspace.hasStartedMatch) return;
     const shareId = getStoredShareId(match.id, user.uid);
     if (!shareId) return;
 
@@ -377,18 +382,20 @@ function ScorerApp() {
         liveShareTimerRef.current = null;
       }
     };
-  }, [match, user, authReady, flushLiveShare]);
+  }, [match, user, authReady, workspace.hasStartedMatch, flushLiveShare]);
 
   // Flush pending live updates when switching to WhatsApp or coming back online
   useEffect(() => {
     if (!authReady || !user) return;
     const handleVisibility = () => {
-      if (document.visibilityState === 'hidden') {
+      if (document.visibilityState === 'hidden' && workspaceRef.current.hasStartedMatch) {
         void flushLiveShare(workspaceRef.current.match);
       }
     };
     const handleOnline = () => {
-      void flushLiveShare(workspaceRef.current.match);
+      if (workspaceRef.current.hasStartedMatch) {
+        void flushLiveShare(workspaceRef.current.match);
+      }
     };
     document.addEventListener('visibilitychange', handleVisibility);
     window.addEventListener('online', handleOnline);
@@ -489,12 +496,21 @@ function ScorerApp() {
       setUser(firebaseUser);
       setAuthReady(true);
 
-      // Load ONLY this Gmail account's local cache; otherwise show a clean 0/0 FF/CR match while cloud loads.
-      // Never inherit Guest or another account's workspace.
+      // Load ONLY this Gmail account's local cache; otherwise start on Start Match menu with FF/CR pool only.
+      // Never inherit Guest or another account's workspace, and never auto-start a match.
       const localAcct = loadLocalAccountWorkspace(reqUid);
+      const hasStartedRealLocalMatch = Boolean(
+        !switchedFromAnotherUser &&
+          localAcct?.hasStartedMatch &&
+          localAcct.match.id !== 'match_demo_001'
+      );
       const seedSource: AccountWorkspaceData = localAcct
         ? migrateWorkspaceRosterV4(
-            { ...localAcct, ownerUid: reqUid },
+            {
+              ...localAcct,
+              ownerUid: reqUid,
+              hasStartedMatch: hasStartedRealLocalMatch,
+            },
             reqUid
           )
         : createFreshWorkspace('en', reqUid);
@@ -507,7 +523,7 @@ function ScorerApp() {
         const cloudLang = await ensureUserProfile(
           firebaseUser,
           seedSource.language,
-          seedSource.match.id
+          hasStartedRealLocalMatch ? seedSource.match.id : null
         );
         if (activeAuthUidRef.current !== reqUid) return;
 
@@ -552,18 +568,14 @@ function ScorerApp() {
               await syncPlayerToCloud(reqUid, player, team.id);
             }
           }
-          await saveMatchToCloud(reqUid, fresh.match);
 
           effectiveCloudTeams = fresh.match.teams;
-          effectiveCloudMatches = [
-            fresh.match,
-            ...cloudMatches.filter(
-              (m) => !(m.id === 'match_demo_001' && matchHasLegacyPlayers(m))
-            ),
-          ];
+          effectiveCloudMatches = cloudMatches.filter(
+            (m) => !(m.id === 'match_demo_001' && matchHasLegacyPlayers(m))
+          );
           markRosterV4Migrated(reqUid);
         } else if (!cloudTeams) {
-          // Seed clean 34-player FF/CR teams & players on first sign-in for this account
+          // Seed clean 34-player FF/CR teams & players pool on first sign-in for this account (no auto-started match)
           for (const team of seedSource.match.teams) {
             await syncTeamToCloud(reqUid, team);
             for (const player of team.players) {
@@ -596,7 +608,7 @@ function ScorerApp() {
 
         if (activeAuthUidRef.current !== reqUid) return;
 
-        // Strict account isolation: prefer ONLY this account's cloud matches (plus its own unsynced local cache if any)
+        // Strict account isolation: keep ONLY this account's real cloud matches (+ own unsynced local cache if any)
         const mergedMap = new Map<string, MatchState>();
         if (localAcct) {
           for (const m of localAcct.matchHistory) {
@@ -611,35 +623,24 @@ function ScorerApp() {
           }
         }
 
-        if (effectiveCloudMatches.length === 0) {
-          await saveMatchToCloud(reqUid, seedSource.match);
-          mergedMap.set(seedSource.match.id, seedSource.match);
-        }
-
-        if (activeAuthUidRef.current !== reqUid) return;
-
         const mergedHistory = Array.from(mergedMap.values()).sort(
           (a, b) => b.createdAt - a.createdAt
         );
-        const preferredMatchId =
-          hasLegacyCloudPlayers && !hasNewPoolPlayers
-            ? 'match_demo_001'
-            : localAcct?.match.id ?? mergedHistory[0]?.id ?? seedSource.match.id;
-        const latestMatch =
-          mergedHistory.find((m) => m.id === preferredMatchId) ??
-          mergedHistory[0] ??
-          seedSource.match;
+        const backingMatch: MatchState =
+          hasStartedRealLocalMatch && localAcct
+            ? mergedHistory.find((m) => m.id === localAcct.match.id) ?? localAcct.match
+            : seedSource.match;
 
         const mergedMatch: MatchState =
           effectiveCloudTeams && effectiveCloudTeams.length === 2
             ? {
-                ...latestMatch,
+                ...backingMatch,
                 teams: mergeCloudTeamsIntoMatch(
-                  latestMatch.teams,
+                  backingMatch.teams,
                   effectiveCloudTeams
                 ),
               }
-            : latestMatch;
+            : backingMatch;
 
         const resolvedMatch: MatchState =
           !wasV4Migrated && mergedMatch.status !== 'completed'
@@ -651,9 +652,10 @@ function ScorerApp() {
 
         const resolvedWorkspace: AccountWorkspaceData = {
           ownerUid: reqUid,
+          hasStartedMatch: hasStartedRealLocalMatch,
           language: normalizeLanguage(cloudLang || seedSource.language),
           match: resolvedMatch,
-          undoStack: localAcct?.undoStack ?? [],
+          undoStack: hasStartedRealLocalMatch ? (localAcct?.undoStack ?? []) : [],
           matchHistory: mergedHistory,
         };
 
@@ -724,12 +726,13 @@ function ScorerApp() {
     liveSharePendingMatchRef.current = null;
     liveShareFirstPendingRef.current = null;
 
-    // Flush active match to cloud before wiping local data
+    // Flush active match to cloud before wiping local data (only if a real match was started)
     if (
       signingOutUid &&
       navigator.onLine &&
       !skipNextCloudSaveRef.current &&
       !hydratingAuthRef.current &&
+      workspaceRef.current.hasStartedMatch &&
       workspaceRef.current.ownerUid === signingOutUid
     ) {
       try {
@@ -773,7 +776,9 @@ function ScorerApp() {
     if (!user) return;
     setSyncStatus('syncing');
     try {
-      await saveMatchToCloud(user.uid, match);
+      if (workspace.hasStartedMatch) {
+        await saveMatchToCloud(user.uid, match);
+      }
       for (const team of match.teams) {
         await syncTeamToCloud(user.uid, team);
         for (const p of team.players) {
@@ -784,7 +789,7 @@ function ScorerApp() {
     } catch {
       setSyncStatus('offline_synced');
     }
-  }, [user, match]);
+  }, [user, match, workspace.hasStartedMatch]);
 
   const handleShareLive = useCallback(async () => {
     setSharingLive(true);
@@ -988,7 +993,9 @@ function ScorerApp() {
       return {
         ...prev,
         match: nextMatch,
-        matchHistory: upsertMatchInHistory(prev.matchHistory, nextMatch),
+        matchHistory: prev.hasStartedMatch
+          ? upsertMatchInHistory(prev.matchHistory, nextMatch)
+          : prev.matchHistory,
       };
     });
     if (user && updatedTeam) {
@@ -1019,7 +1026,9 @@ function ScorerApp() {
       return {
         ...prev,
         match: nextMatch,
-        matchHistory: upsertMatchInHistory(prev.matchHistory, nextMatch),
+        matchHistory: prev.hasStartedMatch
+          ? upsertMatchInHistory(prev.matchHistory, nextMatch)
+          : prev.matchHistory,
       };
     });
   };
@@ -1041,7 +1050,9 @@ function ScorerApp() {
       return {
         ...prev,
         match: nextMatch,
-        matchHistory: upsertMatchInHistory(prev.matchHistory, nextMatch),
+        matchHistory: prev.hasStartedMatch
+          ? upsertMatchInHistory(prev.matchHistory, nextMatch)
+          : prev.matchHistory,
       };
     });
     if (user) {
@@ -1064,7 +1075,9 @@ function ScorerApp() {
       return {
         ...prev,
         match: nextMatch,
-        matchHistory: upsertMatchInHistory(prev.matchHistory, nextMatch),
+        matchHistory: prev.hasStartedMatch
+          ? upsertMatchInHistory(prev.matchHistory, nextMatch)
+          : prev.matchHistory,
       };
     });
     if (user) {
@@ -1080,7 +1093,9 @@ function ScorerApp() {
       return {
         ...prev,
         match: nextMatch,
-        matchHistory: upsertMatchInHistory(prev.matchHistory, nextMatch),
+        matchHistory: prev.hasStartedMatch
+          ? upsertMatchInHistory(prev.matchHistory, nextMatch)
+          : prev.matchHistory,
       };
     });
   };
@@ -1095,7 +1110,9 @@ function ScorerApp() {
       return {
         ...prev,
         match: nextMatch,
-        matchHistory: upsertMatchInHistory(prev.matchHistory, nextMatch),
+        matchHistory: prev.hasStartedMatch
+          ? upsertMatchInHistory(prev.matchHistory, nextMatch)
+          : prev.matchHistory,
       };
     });
   };
@@ -1145,6 +1162,7 @@ function ScorerApp() {
       };
       return {
         ...prev,
+        hasStartedMatch: true,
         match: nextMatch,
         undoStack: [],
         matchHistory: upsertMatchInHistory(prev.matchHistory, nextMatch),
@@ -1159,12 +1177,12 @@ function ScorerApp() {
   };
 
   const handleResetDemo = () => {
-    const fresh = createDemoMatchWithUndo();
+    const fresh = createFreshWorkspace(language, user?.uid ?? 'guest');
     setWorkspace((prev) => ({
       ...prev,
+      hasStartedMatch: false,
       match: fresh.match,
-      undoStack: fresh.undoStack,
-      matchHistory: upsertMatchInHistory(prev.matchHistory, fresh.match),
+      undoStack: [],
     }));
     setScorecardMatchId(null);
     setActiveTab('live');
@@ -1175,6 +1193,7 @@ function ScorerApp() {
     if (!found) return;
     setWorkspace((prev) => ({
       ...prev,
+      hasStartedMatch: true,
       match: found,
       undoStack: [],
     }));
@@ -1190,6 +1209,7 @@ function ScorerApp() {
   const handleDeleteHistoryMatch = (matchId: string) => {
     setWorkspace((prev) => ({
       ...prev,
+      hasStartedMatch: prev.hasStartedMatch && prev.match.id !== matchId,
       matchHistory: prev.matchHistory.filter((m) => m.id !== matchId),
     }));
     if (scorecardMatchId === matchId) setScorecardMatchId(null);
@@ -1220,6 +1240,8 @@ function ScorerApp() {
       const parsed = JSON.parse(text) as AccountWorkspaceData;
       if (parsed?.match?.teams?.length === 2 && parsed.match.innings?.[0]) {
         setWorkspace({
+          ownerUid: user?.uid ?? 'guest',
+          hasStartedMatch: true,
           language: normalizeLanguage(parsed.language ?? language),
           match: parsed.match,
           undoStack: Array.isArray(parsed.undoStack) ? parsed.undoStack : [],
@@ -1501,117 +1523,157 @@ function ScorerApp() {
             />
           </div>
         )}
-        {activeTab === 'live' && (
-          <div className="space-y-1.5 sm:space-y-5">
-            <BroadcastScoreboard
-              match={match}
+        {activeTab === 'live' &&
+          (!workspace.hasStartedMatch ? (
+            <StartMatchHome
+              teams={match.teams}
+              recentMatches={matchHistory}
+              isSignedIn={Boolean(user)}
               language={language}
               t={t}
-              onStartSecondInningsClick={() => setSecondInningsModalOpen(true)}
-              onViewScorecard={() => {
-                setScorecardMatchId(null);
-                setActiveTab('scorecard');
-              }}
-              onOpenNewMatch={() => setNewMatchModalOpen(true)}
-              onShareLive={() => void handleShareLive()}
-              sharingLive={sharingLive}
+              onStartMatch={() => setNewMatchModalOpen(true)}
+              onOpenSquads={() => setActiveTab('squads')}
+              onOpenSetup={() => setActiveTab('setup')}
+              onOpenHistory={() => setActiveTab('history')}
+              onResumeMatch={handleResumeHistoryMatch}
+              onViewScorecard={handleViewHistoryScorecard}
             />
+          ) : (
+            <div className="space-y-1.5 sm:space-y-5">
+              <BroadcastScoreboard
+                match={match}
+                language={language}
+                t={t}
+                onStartSecondInningsClick={() => setSecondInningsModalOpen(true)}
+                onViewScorecard={() => {
+                  setScorecardMatchId(null);
+                  setActiveTab('scorecard');
+                }}
+                onOpenNewMatch={() => setNewMatchModalOpen(true)}
+                onShareLive={() => void handleShareLive()}
+                sharingLive={sharingLive}
+              />
 
-            {/* Strict Adaptive Layout:
-                Mobile (<768px): compact 1-column stack fitting scoring + This Over on one screen
-                Tablet (768px-1023px): Batters & Bowler side-by-side above full-width Console
-                Desktop (>=1024px): 12-column broadcast desk (Left 7 cols Players/Over, Right 5 cols Console) */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-1.5 sm:gap-5 items-start">
-              <div className="lg:col-span-7 min-w-0">
-                <ActivePlayersPanel
-                  match={match}
-                  t={t}
-                  onChangeBowler={() => setBowlerModalMode('manual')}
-                />
+              {/* Strict Adaptive Layout:
+                  Mobile (<768px): compact 1-column stack fitting scoring + This Over on one screen
+                  Tablet (768px-1023px): Batters & Bowler side-by-side above full-width Console
+                  Desktop (>=1024px): 12-column broadcast desk (Left 7 cols Players/Over, Right 5 cols Console) */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-1.5 sm:gap-5 items-start">
+                <div className="lg:col-span-7 min-w-0">
+                  <ActivePlayersPanel
+                    match={match}
+                    t={t}
+                    onChangeBowler={() => setBowlerModalMode('manual')}
+                  />
+                </div>
+
+                <div className="lg:col-span-5 min-w-0">
+                  <ScoringConsole
+                    match={match}
+                    t={t}
+                    canUndo={undoStack.length > 0}
+                    onScore={handleScore}
+                    onOpenWicketModal={() => setWicketModalOpen(true)}
+                    onOpenBowlerModal={() =>
+                      setBowlerModalMode(
+                        activeInnings?.needsNextBowler ? 'end_of_over' : 'manual'
+                      )
+                    }
+                    onUndo={handleUndo}
+                    onSwapStrike={handleSwapStrike}
+                  />
+                </div>
               </div>
 
-              <div className="lg:col-span-5 min-w-0">
-                <ScoringConsole
-                  match={match}
-                  t={t}
-                  canUndo={undoStack.length > 0}
-                  onScore={handleScore}
-                  onOpenWicketModal={() => setWicketModalOpen(true)}
-                  onOpenBowlerModal={() =>
-                    setBowlerModalMode(
-                      activeInnings?.needsNextBowler ? 'end_of_over' : 'manual'
-                    )
-                  }
-                  onUndo={handleUndo}
-                  onSwapStrike={handleSwapStrike}
-                />
+              {/* Bottom Match Actions: New Match + secondary outlined End Innings & End Match */}
+              <div className="pt-3 sm:pt-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2 sm:gap-3">
+                <button
+                  type="button"
+                  onClick={() => setNewMatchModalOpen(true)}
+                  className="min-h-[44px] px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>{t.newMatch}</span>
+                </button>
+
+                {(match.status === 'live' || match.status === 'innings_break') && (
+                  <div className="grid grid-cols-2 sm:flex items-center gap-2">
+                    {match.status === 'live' && (
+                      <button
+                        type="button"
+                        onClick={() => setEndInningsModalOpen(true)}
+                        className="min-h-[42px] px-3 sm:px-4 py-2 rounded-xl border border-amber-500/45 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
+                      >
+                        <Flag className="w-4 h-4 shrink-0" />
+                        <span>{t.endInningsBtn}</span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => setEndMatchModalOpen(true)}
+                      className={`min-h-[42px] px-3 sm:px-4 py-2 rounded-xl border border-rose-500/45 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
+                        match.status === 'live' ? '' : 'col-span-2'
+                      }`}
+                    >
+                      <Flag className="w-4 h-4 shrink-0" />
+                      <span>{t.endMatchBtn}</span>
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
+          ))}
 
-            {/* Bottom Match Actions: New Match + secondary outlined End Innings & End Match */}
-            <div className="pt-3 sm:pt-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2 sm:gap-3">
+        {activeTab === 'scorecard' &&
+          (!workspace.hasStartedMatch && !scorecardMatchId ? (
+            <div className="max-w-lg mx-auto my-8 rounded-2xl bg-[#0e1613] border border-white/10 p-6 sm:p-8 text-center space-y-4">
+              <div className="w-11 h-11 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center mx-auto">
+                <ClipboardList className="w-5 h-5 text-emerald-400" />
+              </div>
+              <div className="space-y-1.5">
+                <h2 className="text-lg font-bold text-white">
+                  {language === 'bn' ? 'এখনো কোনো ম্যাচ শুরু হয়নি' : 'No Active Match Yet'}
+                </h2>
+                <p className="text-xs sm:text-sm text-slate-400">
+                  {language === 'bn'
+                    ? 'স্কোরকার্ড দেখতে নতুন ম্যাচ শুরু করুন অথবা ইতিহাস থেকে একটি ম্যাচ নির্বাচন করুন।'
+                    : 'Start a new match or select a saved match from History to view its scorecard.'}
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={() => setNewMatchModalOpen(true)}
-                className="min-h-[44px] px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                className="min-h-[44px] px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
-                <span>{t.newMatch}</span>
+                <span>{t.startMatch}</span>
               </button>
-
-              {(match.status === 'live' || match.status === 'innings_break') && (
-                <div className="grid grid-cols-2 sm:flex items-center gap-2">
-                  {match.status === 'live' && (
-                    <button
-                      type="button"
-                      onClick={() => setEndInningsModalOpen(true)}
-                      className="min-h-[42px] px-3 sm:px-4 py-2 rounded-xl border border-amber-500/45 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
-                    >
-                      <Flag className="w-4 h-4 shrink-0" />
-                      <span>{t.endInningsBtn}</span>
-                    </button>
-                  )}
-
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {scorecardMatchId && scorecardMatchId !== match.id && (
+                <div className="rounded-xl bg-[#0e1613] border border-amber-500/30 px-4 py-2.5 flex items-center justify-between gap-3 text-xs">
+                  <span className="text-amber-200 font-medium truncate">
+                    {scorecardMatch.title}
+                  </span>
                   <button
                     type="button"
-                    onClick={() => setEndMatchModalOpen(true)}
-                    className={`min-h-[42px] px-3 sm:px-4 py-2 rounded-xl border border-rose-500/45 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
-                      match.status === 'live' ? '' : 'col-span-2'
-                    }`}
+                    onClick={() => setScorecardMatchId(null)}
+                    className="text-emerald-400 font-semibold flex items-center gap-1 shrink-0 cursor-pointer"
                   >
-                    <Flag className="w-4 h-4 shrink-0" />
-                    <span>{t.endMatchBtn}</span>
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                    <span>{t.navLive}</span>
                   </button>
                 </div>
               )}
+              <ScorecardTab match={scorecardMatch} t={t} />
             </div>
-          </div>
-        )}
-
-        {activeTab === 'scorecard' && (
-          <div className="space-y-4">
-            {scorecardMatchId && scorecardMatchId !== match.id && (
-              <div className="rounded-xl bg-[#0e1613] border border-amber-500/30 px-4 py-2.5 flex items-center justify-between gap-3 text-xs">
-                <span className="text-amber-200 font-medium truncate">
-                  {scorecardMatch.title}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setScorecardMatchId(null)}
-                  className="text-emerald-400 font-semibold flex items-center gap-1 shrink-0 cursor-pointer"
-                >
-                  <ArrowLeft className="w-3.5 h-3.5" />
-                  <span>{t.navLive}</span>
-                </button>
-              </div>
-            )}
-            <ScorecardTab match={scorecardMatch} t={t} />
-          </div>
-        )}
+          ))}
 
         {activeTab === 'history' && (
           <MatchHistoryTab
-            activeMatchId={match.id}
+            activeMatchId={workspace.hasStartedMatch ? match.id : ''}
             matches={matchHistory}
             language={language}
             t={t}

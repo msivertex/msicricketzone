@@ -421,6 +421,7 @@ export function classifyLiveShareError(
   let parsedError = rawMessage;
   let opContext = '';
   let missingAuth = false;
+  let authUidTag = '';
   try {
     const parsed = JSON.parse(rawMessage) as {
       error?: string;
@@ -432,7 +433,8 @@ export function classifyLiveShareError(
       parsedError = parsed.error;
     }
     if (parsed?.operationType && parsed?.path) {
-      opContext = ` [${parsed.operationType} ${parsed.path}]`;
+      authUidTag = parsed?.authInfo?.userId ? ' · uid=ok' : '';
+      opContext = ` [${parsed.operationType} ${parsed.path}${authUidTag}]`;
     }
     if (parsed?.authInfo && !parsed.authInfo.userId) {
       missingAuth = true;

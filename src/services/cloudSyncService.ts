@@ -19,6 +19,7 @@ import { sortPlayersByPoolOrder } from '../utils/cricketEngine';
 
 export interface AccountWorkspaceData {
   ownerUid?: string | null;
+  hasStartedMatch?: boolean;
   language: AppLanguage;
   match: MatchState;
   undoStack: MatchSnapshot[];
@@ -82,6 +83,7 @@ export function loadLocalAccountWorkspace(uid: string | null): AccountWorkspaceD
     if (parsed?.match?.teams?.length === 2 && parsed.match.innings?.[0]) {
       return {
         ownerUid: expectedOwner,
+        hasStartedMatch: Boolean(parsed.hasStartedMatch),
         language: normalizeLanguage(parsed.language),
         match: parsed.match,
         undoStack: Array.isArray(parsed.undoStack) ? parsed.undoStack : [],
@@ -218,7 +220,7 @@ export function mergeCloudTeamsIntoMatch(
 export async function ensureUserProfile(
   user: User,
   language: AppLanguage,
-  activeMatchId: string
+  activeMatchId: string | null
 ): Promise<AppLanguage> {
   const path = `users/${user.uid}`;
   const ref = doc(db, 'users', user.uid);
@@ -231,7 +233,7 @@ export async function ensureUserProfile(
         displayName: (user.displayName || user.email || 'Cricket Scorer').slice(0, 120),
         photoURL: sanitizePhotoUrlForCloud(user.photoURL ?? ''),
         language,
-        activeMatchId: sanitizeId(activeMatchId),
+        activeMatchId: activeMatchId ? sanitizeId(activeMatchId) : null,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
