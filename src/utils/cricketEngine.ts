@@ -1072,28 +1072,66 @@ export function replaceMatchPlayer(
   if (!outgoingPlayerId || !incomingPlayer?.id) return match;
   if (outgoingPlayerId === incomingPlayer.id) return match;
 
-  // Reject if incoming player is already in either team of this match
-  const inEitherTeam = match.teams.some((tm) =>
-    tm.players.some((p) => p.id === incomingPlayer.id)
-  );
-  if (inEitherTeam) return match;
-
   const teamIdx = match.teams.findIndex((tm) => tm.id === teamId);
   if (teamIdx < 0) return match;
+  const otherTeamIdx = teamIdx === 0 ? 1 : 0;
 
-  const outIdx = match.teams[teamIdx].players.findIndex((p) => p.id === outgoingPlayerId);
+  // Reject if incoming player belongs to the opposing team
+  if (match.teams[otherTeamIdx].players.some((p) => p.id === incomingPlayer.id)) {
+    return match;
+  }
+
+  const sourceTeam = match.teams[teamIdx];
+  const outIdx = sourceTeam.players.findIndex((p) => p.id === outgoingPlayerId);
   if (outIdx < 0) return match;
+
+  const activePlaying = getActivePlayingPlayers(sourceTeam, match.rules.playersPerSide);
+  const activeIds = new Set(activePlaying.map((p) => p.id));
+
+  // Outgoing player must currently be in the active Playing XI
+  if (!activeIds.has(outgoingPlayerId)) return match;
+
+  // Reject if incoming player is already in the team's active Playing XI
+  const inIdx = sourceTeam.players.findIndex((p) => p.id === incomingPlayer.id);
+  const isFromOwnBench = inIdx >= 0;
+  if (isFromOwnBench && activeIds.has(incomingPlayer.id)) {
+    return match;
+  }
 
   const cloned: MatchState = JSON.parse(JSON.stringify(match));
   const targetTeam = cloned.teams[teamIdx];
-  targetTeam.players[outIdx] = { ...incomingPlayer };
+  const outgoingPlayer = targetTeam.players[outIdx];
+  const nextBench = new Set(targetTeam.benchPlayerIds ?? []);
 
-  // Ensure replacement enters active squad (not bench)
-  if (targetTeam.benchPlayerIds?.length) {
-    targetTeam.benchPlayerIds = targetTeam.benchPlayerIds.filter(
-      (id) => id !== outgoingPlayerId && id !== incomingPlayer.id
+  if (isFromOwnBench) {
+    // Swap active XI slot and bench slot so there are no duplicate IDs
+    const benchPlayer = targetTeam.players[inIdx];
+    targetTeam.players[outIdx] = benchPlayer;
+    targetTeam.players[inIdx] = outgoingPlayer;
+    nextBench.delete(incomingPlayer.id);
+    nextBench.add(outgoingPlayerId);
+  } else {
+    // Free player enters the active XI slot directly
+    targetTeam.players[outIdx] = { ...incomingPlayer };
+    nextBench.delete(incomingPlayer.id);
+    nextBench.delete(outgoingPlayerId);
+
+    // Keep outgoing player on bench if they already have recorded stats/events
+    // so scorecard names, fall of wickets, and dismissal credits remain intact
+    const hasMatchStats = cloned.innings.some(
+      (innItem) =>
+        innItem &&
+        (Boolean(innItem.batterStats[outgoingPlayerId]) ||
+          Boolean(innItem.bowlerStats[outgoingPlayerId]) ||
+          innItem.deliveries.some((d) => d.fielderId === outgoingPlayerId))
     );
+    if (hasMatchStats) {
+      targetTeam.players.push(outgoingPlayer);
+      nextBench.add(outgoingPlayerId);
+    }
   }
+
+  targetTeam.benchPlayerIds = Array.from(nextBench);
 
   // Handle C / VC / WK leadership roles
   if (targetTeam.captainId === outgoingPlayerId) {

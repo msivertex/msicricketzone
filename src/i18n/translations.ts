@@ -401,6 +401,11 @@ export interface Translations {
   selectTeamLabel: string;
   outgoingPlayerLabel: string;
   incomingFreePlayerLabel: string;
+  incomingPlayerLabel: string;
+  benchGroupLabel: string;
+  freeGroupLabel: string;
+  benchShortBadge: string;
+  freeBadge: string;
   noFreePlayersHint: string;
   confirmReplaceBtn: string;
   transferRolesLabel: string;
@@ -1078,17 +1083,22 @@ const RAW_DICTIONARY: Record<keyof Translations, [string, string]> = {
   replacePlayerBtn: ['Replace / WK', 'বদল / WK'],
   replacePlayerTitle: ['Replace Player & Team Roles', 'খেলোয়াড় বদল ও দলের ভূমিকা'],
   replacePlayerSub: [
-    'Bring in a free player for someone sick/unavailable, or update C / VC / WK manually.',
-    'অসুস্থ বা অনুপস্থিত খেলোয়াড়ের জায়গায় ফ্রি খেলোয়াড় নিন অথবা C / VC / WK ঠিক করুন।',
+    'Bring in a bench or free player for someone sick/unavailable, or update C / VC / WK manually.',
+    'অসুস্থ বা অনুপস্থিত খেলোয়াড়ের জায়গায় বেঞ্চ বা ফ্রি খেলোয়াড় নিন অথবা C / VC / WK ঠিক করুন।',
   ],
   replacePlayerTab: ['Replace Player', 'খেলোয়াড় বদল'],
   teamRolesTab: ['C / VC / WK', 'C / VC / WK'],
   selectTeamLabel: ['Team', 'দল'],
   outgoingPlayerLabel: ['Outgoing Player (Sick / Unavailable)', 'বাদ পড়া খেলোয়াড় (অসুস্থ / অনুপস্থিত)'],
   incomingFreePlayerLabel: ['Incoming Free Player', 'নতুন ফ্রি খেলোয়াড়'],
+  incomingPlayerLabel: ['Incoming Player (Bench / Free)', 'নতুন খেলোয়াড় (বেঞ্চ / ফ্রি)'],
+  benchGroupLabel: ['Team Bench', 'দলের বেঞ্চ'],
+  freeGroupLabel: ['Free Players', 'ফ্রি খেলোয়াড়'],
+  benchShortBadge: ['Bench', 'বেঞ্চ'],
+  freeBadge: ['Free', 'ফ্রি'],
   noFreePlayersHint: [
-    'No free players available. Add a new player in the Players tab first.',
-    'কোনো ফ্রি খেলোয়াড় নেই। আগে Players ট্যাবে নতুন খেলোয়াড় যোগ করুন।',
+    'No bench or free players available. Add a new player in the Players tab first.',
+    'কোনো বেঞ্চ বা ফ্রি খেলোয়াড় নেই। আগে Players ট্যাবে নতুন খেলোয়াড় যোগ করুন।',
   ],
   confirmReplaceBtn: ['Confirm Replacement', 'বদল নিশ্চিত করুন'],
   transferRolesLabel: [

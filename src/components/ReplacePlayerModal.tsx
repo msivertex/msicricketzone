@@ -3,6 +3,7 @@ import { ArrowLeftRight, Check, Shield, X } from 'lucide-react';
 import { Translations } from '../i18n/translations';
 import { MatchState, Player } from '../types/cricket';
 import {
+  getActivePlayingPlayers,
   isPlayerCaptain,
   isPlayerViceCaptain,
   isPlayerWicketKeeper,
@@ -47,6 +48,22 @@ export function ReplacePlayerModal({
   const selectedTeam =
     match.teams.find((tm) => tm.id === selectedTeamId) ?? match.teams[0];
 
+  const activeXiPlayers = useMemo(
+    () => getActivePlayingPlayers(selectedTeam, match.rules.playersPerSide),
+    [selectedTeam, match.rules.playersPerSide]
+  );
+
+  const activeXiIds = useMemo(
+    () => new Set(activeXiPlayers.map((p) => p.id)),
+    [activeXiPlayers]
+  );
+
+  // Team's own bench players (not in active Playing XI)
+  const benchPlayers = useMemo(
+    () => selectedTeam.players.filter((p) => !activeXiIds.has(p.id)),
+    [selectedTeam.players, activeXiIds]
+  );
+
   // Free players are those in the full pool who are NOT in either team in this match
   const inMatchPlayerIds = useMemo(() => {
     const ids = new Set<string>();
@@ -61,17 +78,22 @@ export function ReplacePlayerModal({
     [playerPool, inMatchPlayerIds]
   );
 
+  const incomingPlayers = useMemo(
+    () => [...benchPlayers, ...freePlayers],
+    [benchPlayers, freePlayers]
+  );
+
   const inn = match.innings[match.currentInningsIndex];
 
   const canConfirmReplace =
     Boolean(outgoingId) &&
     Boolean(incomingId) &&
-    freePlayers.some((p) => p.id === incomingId) &&
-    selectedTeam.players.some((p) => p.id === outgoingId);
+    activeXiIds.has(outgoingId) &&
+    incomingPlayers.some((p) => p.id === incomingId);
 
   const handleConfirmReplace = () => {
     if (!canConfirmReplace) return;
-    const incomingPlayer = freePlayers.find((p) => p.id === incomingId);
+    const incomingPlayer = incomingPlayers.find((p) => p.id === incomingId);
     if (!incomingPlayer) return;
     onReplacePlayer({
       teamId: selectedTeam.id,
@@ -162,6 +184,7 @@ export function ReplacePlayerModal({
                   onClick={() => {
                     setSelectedTeamId(tm.id);
                     setOutgoingId('');
+                    setIncomingId('');
                     setFeedback(null);
                   }}
                   className={`min-h-[48px] px-3 py-2 rounded-xl border text-left transition-colors cursor-pointer min-w-0 ${
@@ -196,7 +219,7 @@ export function ReplacePlayerModal({
                   className="w-full min-h-[44px] rounded-xl bg-[#15201c] border border-white/15 px-3 text-sm text-white focus:outline-none focus:border-emerald-400"
                 >
                   <option value="">-- {t.chooseLabel} --</option>
-                  {selectedTeam.players.map((p) => {
+                  {activeXiPlayers.map((p) => {
                     const tags: string[] = [];
                     if (isPlayerCaptain(selectedTeam, p.id)) tags.push('C');
                     else if (isPlayerViceCaptain(selectedTeam, p.id)) tags.push('VC');
@@ -222,60 +245,125 @@ export function ReplacePlayerModal({
               </div>
 
               <div>
-                <div className="flex items-center justify-between mb-1.5">
+                <div className="flex items-center justify-between gap-2 mb-1.5">
                   <label className="block text-xs font-semibold text-emerald-300">
-                    {t.incomingFreePlayerLabel}
+                    {t.incomingPlayerLabel}
                   </label>
-                  <span className="text-[11px] font-mono-num text-slate-400">
-                    {freePlayers.length} {t.freePlayersCountSuffix}
+                  <span className="text-[11px] font-mono-num text-slate-400 shrink-0">
+                    {benchPlayers.length} {t.benchCountSuffix} · {freePlayers.length}{' '}
+                    {t.freePlayersCountSuffix}
                   </span>
                 </div>
 
-                {freePlayers.length === 0 ? (
+                {incomingPlayers.length === 0 ? (
                   <div className="rounded-xl bg-[#141f1b] border border-white/10 p-4 text-xs text-amber-200 leading-relaxed">
                     {t.noFreePlayersHint}
                   </div>
                 ) : (
-                  <div className="max-h-56 overflow-y-auto space-y-1.5 pr-1">
-                    {freePlayers.map((p) => {
-                      const active = incomingId === p.id;
-                      return (
-                        <button
-                          key={p.id}
-                          type="button"
-                          onClick={() => {
-                            setIncomingId(p.id);
-                            setFeedback(null);
-                          }}
-                          className={`w-full min-h-[50px] px-3 py-2 rounded-xl border flex items-center justify-between gap-2.5 text-left transition-colors cursor-pointer ${
-                            active
-                              ? 'bg-emerald-500/15 border-emerald-400 text-white'
-                              : 'bg-[#141f1b] hover:bg-[#1b2923] border-white/10 text-slate-200'
-                          }`}
-                        >
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <PlayerAvatar
-                              player={p}
-                              accent={selectedTeam.accent}
-                              size="sm"
-                            />
-                            <div className="min-w-0">
-                              <div className="text-sm font-semibold truncate">{p.name}</div>
-                              <div className="text-[11px] text-slate-400 truncate">
-                                {p.role} · {t.ageLabel} {p.age}
+                  <div className="max-h-64 overflow-y-auto space-y-3 pr-1">
+                    {benchPlayers.length > 0 && (
+                      <div className="space-y-1.5">
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-sky-300 px-0.5">
+                          {t.benchGroupLabel} ({benchPlayers.length})
+                        </div>
+                        {benchPlayers.map((p) => {
+                          const active = incomingId === p.id;
+                          return (
+                            <button
+                              key={p.id}
+                              type="button"
+                              onClick={() => {
+                                setIncomingId(p.id);
+                                setFeedback(null);
+                              }}
+                              className={`w-full min-h-[50px] px-3 py-2 rounded-xl border flex items-center justify-between gap-2.5 text-left transition-colors cursor-pointer ${
+                                active
+                                  ? 'bg-sky-500/15 border-sky-400 text-white'
+                                  : 'bg-[#141f1b] hover:bg-[#1b2923] border-white/10 text-slate-200'
+                              }`}
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <PlayerAvatar
+                                  player={p}
+                                  accent={selectedTeam.accent}
+                                  size="sm"
+                                />
+                                <div className="min-w-0">
+                                  <div className="text-sm font-semibold truncate">{p.name}</div>
+                                  <div className="text-[11px] text-slate-400 truncate">
+                                    {p.role} · {t.ageLabel} {p.age}
+                                  </div>
+                                </div>
                               </div>
-                            </div>
-                          </div>
-                          <span
-                            className={`text-[11px] font-bold shrink-0 ${
-                              active ? 'text-emerald-300' : 'text-slate-500'
-                            }`}
-                          >
-                            {active ? t.selectedLabel : t.chooseLabel}
-                          </span>
-                        </button>
-                      );
-                    })}
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <span className="px-1.5 py-0.5 rounded-md bg-sky-500/20 border border-sky-400/35 text-[10px] font-bold text-sky-200">
+                                  {t.benchShortBadge}
+                                </span>
+                                <span
+                                  className={`text-[11px] font-bold ${
+                                    active ? 'text-sky-300' : 'text-slate-500'
+                                  }`}
+                                >
+                                  {active ? t.selectedLabel : t.chooseLabel}
+                                </span>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {freePlayers.length > 0 && (
+                      <div className="space-y-1.5">
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-300 px-0.5">
+                          {t.freeGroupLabel} ({freePlayers.length})
+                        </div>
+                        {freePlayers.map((p) => {
+                          const active = incomingId === p.id;
+                          return (
+                            <button
+                              key={p.id}
+                              type="button"
+                              onClick={() => {
+                                setIncomingId(p.id);
+                                setFeedback(null);
+                              }}
+                              className={`w-full min-h-[50px] px-3 py-2 rounded-xl border flex items-center justify-between gap-2.5 text-left transition-colors cursor-pointer ${
+                                active
+                                  ? 'bg-emerald-500/15 border-emerald-400 text-white'
+                                  : 'bg-[#141f1b] hover:bg-[#1b2923] border-white/10 text-slate-200'
+                              }`}
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <PlayerAvatar
+                                  player={p}
+                                  accent={selectedTeam.accent}
+                                  size="sm"
+                                />
+                                <div className="min-w-0">
+                                  <div className="text-sm font-semibold truncate">{p.name}</div>
+                                  <div className="text-[11px] text-slate-400 truncate">
+                                    {p.role} · {t.ageLabel} {p.age}
+                                  </div>
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <span className="px-1.5 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/35 text-[10px] font-bold text-emerald-200">
+                                  {t.freeBadge}
+                                </span>
+                                <span
+                                  className={`text-[11px] font-bold ${
+                                    active ? 'text-emerald-300' : 'text-slate-500'
+                                  }`}
+                                >
+                                  {active ? t.selectedLabel : t.chooseLabel}
+                                </span>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
