@@ -405,6 +405,137 @@ export function buildLiveSharePayload(
   };
 }
 
+function utf8ByteLength(val: string): number {
+  let bytes = 0;
+  for (const ch of Array.from(val)) {
+    const code = ch.codePointAt(0) ?? 0;
+    bytes += code <= 0x7f ? 1 : code <= 0x7ff ? 2 : code <= 0xffff ? 3 : 4;
+  }
+  return bytes;
+}
+
+function isRuleValidId(val: unknown): val is string {
+  return (
+    typeof val === 'string' &&
+    utf8ByteLength(val) >= 1 &&
+    utf8ByteLength(val) <= 128 &&
+    /^[a-zA-Z0-9_-]+$/.test(val)
+  );
+}
+
+function isRuleInt(val: unknown, min: number, max: number): boolean {
+  return typeof val === 'number' && Number.isInteger(val) && val >= min && val <= max;
+}
+
+export function validateLiveSharePayload(
+  payload: Omit<LiveSharePayload, 'updatedAtMs'>,
+  pathShareId: string,
+  authUid: string | null
+): string[] {
+  const fails: string[] = [];
+  if (!authUid) fails.push('auth:missing');
+  if (!isRuleValidId(pathShareId) || utf8ByteLength(pathShareId) < 4) {
+    fails.push('path.shareId');
+  }
+  if (authUid && payload.ownerId !== authUid) fails.push('ownerId!=auth.uid');
+
+  const requiredKeys = [
+    'shareId', 'ownerId', 'matchId', 'title', 'status', 'oversLimit',
+    'currentInningsNumber', 'battingTeamName', 'battingTeamShort', 'battingTeamAccent',
+    'bowlingTeamName', 'bowlingTeamShort', 'runs', 'wickets', 'legalBalls',
+    'crr', 'rrr', 'extrasTotal', 'isFreeHit', 'currentOverNumber', 'currentOverRuns',
+    'thisOver',
+  ];
+  const allowedKeys = [
+    ...requiredKeys,
+    'tournamentName', 'target', 'resultText', 'firstInningsSummary',
+    'striker', 'nonStriker', 'bowler',
+  ];
+  const keys = Object.keys(payload);
+  for (const k of requiredKeys) {
+    if (!keys.includes(k)) fails.push(`missing:${k}`);
+  }
+  for (const k of keys) {
+    if (!allowedKeys.includes(k)) fails.push(`extra:${k}`);
+  }
+
+  if (!isRuleValidId(payload.shareId) || payload.shareId !== pathShareId || utf8ByteLength(payload.shareId) < 4) {
+    fails.push('shareId');
+  }
+  if (!isRuleValidId(payload.ownerId)) fails.push('ownerId');
+  if (!isRuleValidId(payload.matchId)) fails.push('matchId');
+  if (typeof payload.title !== 'string' || utf8ByteLength(payload.title) < 1 || utf8ByteLength(payload.title) > 150) {
+    fails.push('title');
+  }
+  if (payload.tournamentName != null && (typeof payload.tournamentName !== 'string' || utf8ByteLength(payload.tournamentName) > 100)) {
+    fails.push('tournamentName');
+  }
+  if (!['live', 'innings_break', 'completed'].includes(payload.status)) fails.push('status');
+  if (!isRuleInt(payload.oversLimit, 1, 50)) fails.push('oversLimit');
+  if (payload.target !== null && !isRuleInt(payload.target, 1, 5000)) fails.push('target');
+  if (payload.resultText !== null && (typeof payload.resultText !== 'string' || utf8ByteLength(payload.resultText) > 300)) {
+    fails.push('resultText');
+  }
+  if (payload.currentInningsNumber !== 1 && payload.currentInningsNumber !== 2) {
+    fails.push('currentInningsNumber');
+  }
+  if (typeof payload.battingTeamName !== 'string' || utf8ByteLength(payload.battingTeamName) < 1 || utf8ByteLength(payload.battingTeamName) > 100) {
+    fails.push('battingTeamName');
+  }
+  if (typeof payload.battingTeamShort !== 'string' || utf8ByteLength(payload.battingTeamShort) < 1 || utf8ByteLength(payload.battingTeamShort) > 8) {
+    fails.push('battingTeamShort');
+  }
+  if (payload.battingTeamAccent !== 'emerald' && payload.battingTeamAccent !== 'amber') {
+    fails.push('battingTeamAccent');
+  }
+  if (typeof payload.bowlingTeamName !== 'string' || utf8ByteLength(payload.bowlingTeamName) < 1 || utf8ByteLength(payload.bowlingTeamName) > 100) {
+    fails.push('bowlingTeamName');
+  }
+  if (typeof payload.bowlingTeamShort !== 'string' || utf8ByteLength(payload.bowlingTeamShort) < 1 || utf8ByteLength(payload.bowlingTeamShort) > 8) {
+    fails.push('bowlingTeamShort');
+  }
+  if (!isRuleInt(payload.runs, 0, 5000)) fails.push('runs');
+  if (!isRuleInt(payload.wickets, 0, 20)) fails.push('wickets');
+  if (!isRuleInt(payload.legalBalls, 0, 500)) fails.push('legalBalls');
+  if (typeof payload.crr !== 'string' || utf8ByteLength(payload.crr) < 1 || utf8ByteLength(payload.crr) > 16) fails.push('crr');
+  if (typeof payload.rrr !== 'string' || utf8ByteLength(payload.rrr) < 1 || utf8ByteLength(payload.rrr) > 16) fails.push('rrr');
+  if (!isRuleInt(payload.extrasTotal, 0, 1000)) fails.push('extrasTotal');
+  if (typeof payload.isFreeHit !== 'boolean') fails.push('isFreeHit');
+  if (payload.firstInningsSummary !== null && (typeof payload.firstInningsSummary !== 'string' || utf8ByteLength(payload.firstInningsSummary) > 120)) {
+    fails.push('firstInningsSummary');
+  }
+  for (const field of ['striker', 'nonStriker'] as const) {
+    const b = payload[field];
+    if (b === null) continue;
+    const bKeys = ['name', 'runs', 'balls', 'fours', 'sixes', 'sr', 'isCaptain'];
+    if (Object.keys(b).length !== 7 || !bKeys.every((k) => k in b)) fails.push(`${field}.keys`);
+    if (typeof b.name !== 'string' || utf8ByteLength(b.name) < 1 || utf8ByteLength(b.name) > 100) fails.push(`${field}.name`);
+    if (!isRuleInt(b.runs, 0, 2000)) fails.push(`${field}.runs`);
+    if (!isRuleInt(b.balls, 0, 2000)) fails.push(`${field}.balls`);
+    if (!isRuleInt(b.fours, 0, 500)) fails.push(`${field}.fours`);
+    if (!isRuleInt(b.sixes, 0, 500)) fails.push(`${field}.sixes`);
+    if (typeof b.sr !== 'string' || utf8ByteLength(b.sr) < 1 || utf8ByteLength(b.sr) > 16) fails.push(`${field}.sr`);
+    if (typeof b.isCaptain !== 'boolean') fails.push(`${field}.isCaptain`);
+  }
+  if (payload.bowler !== null) {
+    const b = payload.bowler;
+    const bKeys = ['name', 'overs', 'maidens', 'runs', 'wickets', 'eco', 'isCaptain'];
+    if (Object.keys(b).length !== 7 || !bKeys.every((k) => k in b)) fails.push('bowler.keys');
+    if (typeof b.name !== 'string' || utf8ByteLength(b.name) < 1 || utf8ByteLength(b.name) > 100) fails.push('bowler.name');
+    if (typeof b.overs !== 'string' || utf8ByteLength(b.overs) < 1 || utf8ByteLength(b.overs) > 16) fails.push('bowler.overs');
+    if (!isRuleInt(b.maidens, 0, 100)) fails.push('bowler.maidens');
+    if (!isRuleInt(b.runs, 0, 1000)) fails.push('bowler.runs');
+    if (!isRuleInt(b.wickets, 0, 20)) fails.push('bowler.wickets');
+    if (typeof b.eco !== 'string' || utf8ByteLength(b.eco) < 1 || utf8ByteLength(b.eco) > 16) fails.push('bowler.eco');
+    if (typeof b.isCaptain !== 'boolean') fails.push('bowler.isCaptain');
+  }
+  if (!isRuleInt(payload.currentOverNumber, 1, 50)) fails.push('currentOverNumber');
+  if (!isRuleInt(payload.currentOverRuns, 0, 200)) fails.push('currentOverRuns');
+  if (!Array.isArray(payload.thisOver) || payload.thisOver.length > 25) fails.push('thisOver');
+
+  return fails;
+}
+
 function isFirestoreErrorCode(error: unknown, target: string): boolean {
   if (!error || typeof error !== 'object') return false;
   const code = (error as { code?: unknown }).code;
@@ -427,14 +558,20 @@ export function classifyLiveShareError(
       error?: string;
       operationType?: string;
       path?: string | null;
-      authInfo?: { userId?: string | null };
+      authInfo?: { userId?: string | null; emailVerified?: boolean | null };
     };
     if (typeof parsed?.error === 'string' && parsed.error.trim()) {
       parsedError = parsed.error;
     }
     if (parsed?.operationType && parsed?.path) {
       authUidTag = parsed?.authInfo?.userId ? ' · uid=ok' : '';
-      opContext = ` [${parsed.operationType} ${parsed.path}${authUidTag}]`;
+      const evTag =
+        parsed?.authInfo?.emailVerified === false
+          ? ' · ev=no'
+          : parsed?.authInfo?.emailVerified === true
+          ? ' · ev=yes'
+          : '';
+      opContext = ` [${parsed.operationType} ${parsed.path}${authUidTag}${evTag}]`;
     }
     if (parsed?.authInfo && !parsed.authInfo.userId) {
       missingAuth = true;
@@ -566,6 +703,15 @@ export async function publishLiveShareSnapshot(
       thisOverLen: payload.thisOver.length,
     });
   };
+
+  const preflightErrors = validateLiveSharePayload(payload, activeShareId, ownerUid);
+  if (preflightErrors.length > 0) {
+    handleFirestoreError(
+      new Error(`invalid-live-share-payload: ${preflightErrors.join(', ')}`),
+      exists ? OperationType.UPDATE : OperationType.CREATE,
+      path
+    );
+  }
 
   try {
     // Full setDoc (no merge) handles both create and update cleanly and strips any legacy fields
