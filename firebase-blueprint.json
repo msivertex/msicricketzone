@@ -247,7 +247,9 @@
           "type": "integer"
         },
         "target": {
-          "type": "integer"
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5000
         },
         "resultText": {
           "type": "string",

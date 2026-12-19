@@ -169,7 +169,7 @@ service cloud.firestore {
         && (!('tournamentName' in data) || data.tournamentName == null || (data.tournamentName is string && data.tournamentName.size() <= 100))
         && data.status in ['live', 'innings_break', 'completed']
         && data.oversLimit is int && data.oversLimit >= 1 && data.oversLimit <= 50
-        && (!('target' in data) || data.target == null || (data.target is int && data.target >= 0 && data.target <= 5000))
+        && (!('target' in data) || data.target == null || (data.target is int && data.target >= 1 && data.target <= 5000))
         && (!('resultText' in data) || data.resultText == null || (data.resultText is string && data.resultText.size() <= 300))
         && data.currentInningsNumber is int && (data.currentInningsNumber == 1 || data.currentInningsNumber == 2)
         && data.battingTeamName is string && data.battingTeamName.size() >= 1 && data.battingTeamName.size() <= 100

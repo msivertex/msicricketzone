@@ -211,8 +211,15 @@ function buildLiveSharePayload(
   );
   const totalAllowedBalls = oversLimit * 6;
   const remainingBalls = Math.max(0, totalAllowedBalls - inn.legalBalls);
+  const normalizedTarget = (() => {
+    if (match.target === null || match.target === undefined) return null;
+    const rounded = Math.round(Number(match.target));
+    return Number.isFinite(rounded) && rounded >= 1
+      ? Math.min(5000, rounded)
+      : null;
+  })();
   const runsNeeded =
-    match.target !== null ? Math.max(0, match.target - inn.runs) : null;
+    normalizedTarget !== null ? Math.max(0, normalizedTarget - inn.runs) : null;
   const rrr =
     runsNeeded !== null && remainingBalls > 0
       ? ((runsNeeded * 6) / remainingBalls).toFixed(2)
@@ -339,10 +346,7 @@ function buildLiveSharePayload(
       : null,
     status,
     oversLimit,
-    target:
-      match.target !== null && match.target !== undefined
-        ? clampInt(match.target, 5000)
-        : null,
+    target: normalizedTarget,
     resultText: (() => {
       const clean = formatMatchResultDisplay(match);
       return clean ? sliceUtf8Bytes(String(clean), 300) || null : null;
@@ -465,21 +469,22 @@ export async function publishLiveShareSnapshot(
     payload = buildLiveSharePayload(ownerUid, activeShareId, match);
   };
 
+  const immutableFieldsMatch = (
+    existingData: Record<string, unknown> | undefined
+  ): boolean =>
+    existingData?.shareId === payload.shareId &&
+    existingData?.ownerId === payload.ownerId &&
+    existingData?.matchId === payload.matchId;
+
   let exists = knownShareDocs.has(cacheKey);
   if (!exists) {
     try {
       const snap = await getDoc(ref);
       exists = snap.exists();
-      if (exists) {
-        const existingData = snap.data();
-        if (
-          existingData?.ownerId !== payload.ownerId ||
-          existingData?.matchId !== payload.matchId
-        ) {
-          // Stale or cross-account shareId — rotate to a brand-new doc
-          rotateToFreshShareId();
-          exists = false;
-        }
+      if (exists && !immutableFieldsMatch(snap.data())) {
+        // Immutable field mismatch (shareId/ownerId/matchId) — rotate to a brand-new doc
+        rotateToFreshShareId();
+        exists = false;
       }
     } catch (error) {
       handleFirestoreError(error, OperationType.GET, path);
@@ -514,15 +519,9 @@ export async function publishLiveShareSnapshot(
       try {
         const snap = await getDoc(ref);
         exists = snap.exists();
-        if (exists) {
-          const existingData = snap.data();
-          if (
-            existingData?.ownerId !== payload.ownerId ||
-            existingData?.matchId !== payload.matchId
-          ) {
-            rotateToFreshShareId();
-            exists = false;
-          }
+        if (exists && !immutableFieldsMatch(snap.data())) {
+          rotateToFreshShareId();
+          exists = false;
         }
       } catch {
         // keep current target and let the retry surface the exact write error
