@@ -9,8 +9,9 @@ import {
   getTeamById,
   isPlayerCaptain,
   isPlayerViceCaptain,
+  isPlayerWicketKeeper,
 } from '../utils/cricketEngine';
-import { CaptainBadge, ViceCaptainBadge } from './CaptainBadge';
+import { CaptainBadge, ViceCaptainBadge, WicketKeeperBadge } from './CaptainBadge';
 import { PlayerAvatar } from './PlayerAvatar';
 
 interface ActivePlayersPanelProps {
@@ -118,6 +119,7 @@ export function ActivePlayersPanel({
                     {isPlayerCaptain(battingTeam, striker?.id) && <CaptainBadge />}
                     {isPlayerViceCaptain(battingTeam, striker?.id) &&
                       !isPlayerCaptain(battingTeam, striker?.id) && <ViceCaptainBadge />}
+                    {isPlayerWicketKeeper(battingTeam, striker?.id) && <WicketKeeperBadge />}
                   </div>
                   <div className="text-[10px] sm:text-xs text-slate-400 flex items-center gap-1 mt-0.5 min-w-0 leading-tight">
                     <span className="font-bold text-emerald-400 whitespace-nowrap shrink-0">
@@ -183,6 +185,7 @@ export function ActivePlayersPanel({
                     {isPlayerCaptain(battingTeam, nonStriker?.id) && <CaptainBadge />}
                     {isPlayerViceCaptain(battingTeam, nonStriker?.id) &&
                       !isPlayerCaptain(battingTeam, nonStriker?.id) && <ViceCaptainBadge />}
+                    {isPlayerWicketKeeper(battingTeam, nonStriker?.id) && <WicketKeeperBadge />}
                   </div>
                   <div className="text-[10px] sm:text-xs text-slate-400 flex items-center gap-1 mt-0.5 min-w-0 leading-tight">
                     <span className="text-slate-300 whitespace-nowrap shrink-0">
@@ -266,6 +269,7 @@ export function ActivePlayersPanel({
                   {isPlayerCaptain(bowlingTeam, bowler?.id) && <CaptainBadge />}
                   {isPlayerViceCaptain(bowlingTeam, bowler?.id) &&
                     !isPlayerCaptain(bowlingTeam, bowler?.id) && <ViceCaptainBadge />}
+                  {isPlayerWicketKeeper(bowlingTeam, bowler?.id) && <WicketKeeperBadge />}
                 </div>
                 <div className="text-[0.525rem] sm:text-xs text-slate-400 flex items-center gap-1 mt-0.5 truncate leading-tight">
                   <span className="shrink-0">

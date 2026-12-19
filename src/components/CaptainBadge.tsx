@@ -25,3 +25,16 @@ export function ViceCaptainBadge({ className = '' }: CaptainBadgeProps) {
     </span>
   );
 }
+
+export function WicketKeeperBadge({ className = '' }: CaptainBadgeProps) {
+  return (
+    <span
+      title="Wicket Keeper"
+      aria-label="Wicket Keeper"
+      className={`inline-flex items-center justify-center px-1 h-4 rounded-full bg-teal-400 text-slate-950 font-mono-num text-[9px] font-extrabold leading-none shrink-0 ${className}`}
+    >
+      WK
+    </span>
+  );
+}
+

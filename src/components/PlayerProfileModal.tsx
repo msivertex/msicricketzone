@@ -3,9 +3,11 @@ import {
   Award,
   BarChart3,
   Calendar,
+  Edit2,
   FileDown,
   Loader2,
   Shield,
+  Trash2,
   Trophy,
   X,
 } from 'lucide-react';
@@ -21,15 +23,18 @@ import {
   StatsPeriod,
 } from '../utils/cricketEngine';
 import { exportPlayerProfilePdf } from '../utils/pdfExporter';
-import { CaptainBadge, ViceCaptainBadge } from './CaptainBadge';
+import { CaptainBadge, ViceCaptainBadge, WicketKeeperBadge } from './CaptainBadge';
 import { PlayerAvatar } from './PlayerAvatar';
 
 interface PlayerProfileModalProps {
   player: Player;
-  team: Team;
+  team?: Team | null;
   allMatches: MatchState[];
   t: Translations;
   onClose: () => void;
+  onEdit?: (player: Player) => void;
+  onDelete?: (player: Player) => void;
+  canDelete?: boolean;
 }
 
 const MONTH_NAMES = [
@@ -53,7 +58,17 @@ export function PlayerProfileModal({
   allMatches,
   t,
   onClose,
+  onEdit,
+  onDelete,
+  canDelete = false,
 }: PlayerProfileModalProps) {
+  const effectiveTeam: Team = team ?? {
+    id: 'pool',
+    name: t.squadsTitle,
+    shortName: t.freePoolBadge,
+    accent: 'emerald',
+    players: [player],
+  };
   const now = new Date();
   const [viewMode, setViewMode] = useState<'match' | 'overall' | 'tournament'>(
     'match'
@@ -62,6 +77,7 @@ export function PlayerProfileModal({
   const [selectedYear, setSelectedYear] = useState<number>(now.getFullYear());
   const [selectedMonth, setSelectedMonth] = useState<number>(now.getMonth());
   const [exportingKey, setExportingKey] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const breakdown = useMemo(
     () => getPlayerDetailedBreakdown(allMatches, player.id),
@@ -127,7 +143,7 @@ export function PlayerProfileModal({
     try {
       await exportPlayerProfilePdf({
         player,
-        team,
+        team: effectiveTeam,
         matches: allMatches,
         mode,
         period: mode === 'overall' ? period : 'all',
@@ -280,7 +296,7 @@ export function PlayerProfileModal({
               <p className="text-[11px] text-slate-400 truncate">
                 {distinctTeamsCount > 1
                   ? `${distinctTeamsCount} teams across ${matchWise.length} ${getMatchesWord(matchWise.length, t).toLowerCase()}`
-                  : team.name}
+                  : effectiveTeam.name}
               </p>
             </div>
           </div>
@@ -298,7 +314,7 @@ export function PlayerProfileModal({
           {/* Player Identity Card */}
           <div className="rounded-2xl bg-[#131e1a] border border-white/10 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-3.5 min-w-0">
-              <PlayerAvatar player={player} accent={team.accent} size="lg" />
+              <PlayerAvatar player={player} accent={effectiveTeam.accent} size="lg" />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h4 className="text-base sm:text-xl font-bold text-white truncate">
@@ -326,17 +342,67 @@ export function PlayerProfileModal({
               </div>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0 self-start sm:self-center">
-              <Shield
-                className={`w-4 h-4 ${
-                  team.accent === 'amber' ? 'text-amber-400' : 'text-emerald-400'
-                }`}
-              />
-              <span className="font-mono-num text-xs font-bold px-2 py-1 rounded bg-white/10 text-white">
-                {team.shortName}
-              </span>
+            <div className="flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-center">
+              {team && (
+                <div className="flex items-center gap-1.5">
+                  <Shield
+                    className={`w-4 h-4 ${
+                      team.accent === 'amber' ? 'text-amber-400' : 'text-emerald-400'
+                    }`}
+                  />
+                  <span className="font-mono-num text-xs font-bold px-2 py-1 rounded bg-white/10 text-white">
+                    {team.shortName}
+                  </span>
+                </div>
+              )}
+              {onEdit && (
+                <button
+                  type="button"
+                  onClick={() => onEdit(player)}
+                  className="min-h-[36px] px-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-semibold text-slate-200 flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Edit2 className="w-3.5 h-3.5" />
+                  <span>{t.editPlayerBtn}</span>
+                </button>
+              )}
+              {onDelete && canDelete && (
+                <button
+                  type="button"
+                  onClick={() => setConfirmDelete((prev) => !prev)}
+                  className="min-h-[36px] px-3 rounded-xl bg-white/5 hover:bg-rose-500/20 border border-white/15 text-xs font-semibold text-rose-300 flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>{t.deletePlayerBtn}</span>
+                </button>
+              )}
             </div>
           </div>
+
+          {confirmDelete && onDelete && canDelete && (
+            <div className="rounded-xl bg-rose-500/15 border border-rose-500/35 p-3 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+              <span className="text-rose-200 font-medium">{t.confirmDeletePlayer}</span>
+              <div className="flex gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setConfirmDelete(false)}
+                  className="min-h-[36px] px-3 rounded-lg bg-white/10 hover:bg-white/15 text-slate-200 font-semibold cursor-pointer"
+                >
+                  {t.no}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onDelete(player);
+                    setConfirmDelete(false);
+                    onClose();
+                  }}
+                  className="min-h-[36px] px-3 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold cursor-pointer"
+                >
+                  {t.yesDelete}
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Primary View Mode Tabs: Match-wise / Overall / Tournament-wise */}
           <div className="flex flex-wrap items-center justify-between gap-2.5">
@@ -575,6 +641,7 @@ export function PlayerProfileModal({
                           </span>
                           {m.isCaptain && <CaptainBadge />}
                           {m.isViceCaptain && !m.isCaptain && <ViceCaptainBadge />}
+                          {m.isWicketKeeper && <WicketKeeperBadge />}
                           <span className="text-slate-400 font-normal text-xs">
                             {t.vs} {m.opponentTeamShort}
                           </span>
@@ -719,6 +786,7 @@ export function PlayerProfileModal({
                                 {m.playerTeamShort}
                                 {m.isCaptain && <CaptainBadge />}
                                 {m.isViceCaptain && !m.isCaptain && <ViceCaptainBadge />}
+                                {m.isWicketKeeper && <WicketKeeperBadge />}
                               </span>
                             </td>
                             <td className="py-2.5 px-2 font-mono-num text-slate-300 whitespace-nowrap">

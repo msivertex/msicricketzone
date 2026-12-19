@@ -91,6 +91,11 @@ export function isPlayerViceCaptain(team: Team, playerId: string | null | undefi
   return team.viceCaptainId === playerId;
 }
 
+export function isPlayerWicketKeeper(team: Team, playerId: string | null | undefined): boolean {
+  if (!playerId) return false;
+  return team.wicketKeeperId === playerId;
+}
+
 export function sortPlayersByPoolOrder(players: Player[]): Player[] {
   const getOrder = (p: Player): number => {
     const match = /^pool_(\d+)$/.exec(p.id);
@@ -101,7 +106,8 @@ export function sortPlayersByPoolOrder(players: Player[]): Player[] {
 
 export function collectPlayerPool(
   activeMatch: MatchState,
-  allMatches: MatchState[]
+  allMatches: MatchState[],
+  extraPlayers: Player[] = []
 ): Player[] {
   const pool = new Map<string, Player>();
   const ordered = [
@@ -118,6 +124,15 @@ export function collectPlayerPool(
           pool.set(p.id, { ...existing, photoUrl: p.photoUrl });
         }
       }
+    }
+  }
+  for (const p of extraPlayers) {
+    if (!p?.id) continue;
+    const existing = pool.get(p.id);
+    if (!existing) {
+      pool.set(p.id, { ...p });
+    } else if (!existing.photoUrl && p.photoUrl) {
+      pool.set(p.id, { ...existing, photoUrl: p.photoUrl });
     }
   }
   return sortPlayersByPoolOrder(Array.from(pool.values()));
@@ -202,24 +217,28 @@ function createEmptyBowlerStat(playerId: string): BowlerInningsStat {
 function formatDismissalText(
   type: DismissalType,
   bowlerName: string,
-  fielderName?: string
+  fielderName?: string,
+  isCaughtAndBowled?: boolean
 ): string {
-  const shortBowler = shortName(bowlerName);
-  const shortFielder = fielderName ? shortName(fielderName) : '';
+  const cleanBowler = bowlerName.trim() || 'Bowler';
+  const shortBowler = shortName(cleanBowler);
+  const cleanFielder = fielderName?.trim() || '';
+  const shortFielder = cleanFielder ? shortName(cleanFielder) : '';
   switch (type) {
     case 'Bowled':
       return `b ${shortBowler}`;
     case 'LBW':
       return `lbw b ${shortBowler}`;
     case 'Caught':
-      return shortFielder
-        ? shortFielder === shortBowler
-          ? `c & b ${shortBowler}`
-          : `c ${shortFielder} b ${shortBowler}`
-        : `c ? b ${shortBowler}`;
+      if (isCaughtAndBowled) {
+        return `c & b ${cleanBowler}`;
+      }
+      return cleanFielder
+        ? `c ${cleanFielder} b ${cleanBowler}`
+        : `c ? b ${cleanBowler}`;
     case 'Stumped':
-      return shortFielder
-        ? `st ${shortFielder} b ${shortBowler}`
+      return cleanFielder
+        ? `st ${cleanFielder} b ${shortBowler}`
         : `st b ${shortBowler}`;
     case 'Run Out':
       return shortFielder ? `run out (${shortFielder})` : 'run out';
@@ -373,7 +392,8 @@ export function applyDelivery(match: MatchState, input: ScoringInput): MatchStat
     const dismissalText = formatDismissalText(
       input.dismissalType,
       bowlerPlayer?.name ?? 'Bowler',
-      fielderPlayer?.name
+      fielderPlayer?.name,
+      Boolean(input.fielderId && input.fielderId === bowlerId)
     );
 
     inn.wickets += 1;
@@ -1042,6 +1062,88 @@ export function getAvailableBatters(inn: InningsState, team: Team, playersLimit:
   });
 }
 
+export function replaceMatchPlayer(
+  match: MatchState,
+  teamId: string,
+  outgoingPlayerId: string,
+  incomingPlayer: Player,
+  transferRoles = true
+): MatchState {
+  if (!outgoingPlayerId || !incomingPlayer?.id) return match;
+  if (outgoingPlayerId === incomingPlayer.id) return match;
+
+  // Reject if incoming player is already in either team of this match
+  const inEitherTeam = match.teams.some((tm) =>
+    tm.players.some((p) => p.id === incomingPlayer.id)
+  );
+  if (inEitherTeam) return match;
+
+  const teamIdx = match.teams.findIndex((tm) => tm.id === teamId);
+  if (teamIdx < 0) return match;
+
+  const outIdx = match.teams[teamIdx].players.findIndex((p) => p.id === outgoingPlayerId);
+  if (outIdx < 0) return match;
+
+  const cloned: MatchState = JSON.parse(JSON.stringify(match));
+  const targetTeam = cloned.teams[teamIdx];
+  targetTeam.players[outIdx] = { ...incomingPlayer };
+
+  // Ensure replacement enters active squad (not bench)
+  if (targetTeam.benchPlayerIds?.length) {
+    targetTeam.benchPlayerIds = targetTeam.benchPlayerIds.filter(
+      (id) => id !== outgoingPlayerId && id !== incomingPlayer.id
+    );
+  }
+
+  // Handle C / VC / WK leadership roles
+  if (targetTeam.captainId === outgoingPlayerId) {
+    if (transferRoles) targetTeam.captainId = incomingPlayer.id;
+    else delete targetTeam.captainId;
+  }
+  if (targetTeam.viceCaptainId === outgoingPlayerId) {
+    if (transferRoles) targetTeam.viceCaptainId = incomingPlayer.id;
+    else delete targetTeam.viceCaptainId;
+  }
+  if (targetTeam.wicketKeeperId === outgoingPlayerId) {
+    if (transferRoles) targetTeam.wicketKeeperId = incomingPlayer.id;
+    else delete targetTeam.wicketKeeperId;
+  }
+
+  // Update active crease/bowler references in a live innings while preserving outgoing player's stats
+  const inn = cloned.innings[cloned.currentInningsIndex];
+  if (cloned.status === 'live' && inn && !inn.isCompleted) {
+    if (inn.strikerId === outgoingPlayerId) {
+      inn.strikerId = incomingPlayer.id;
+      if (!inn.batterStats[incomingPlayer.id]) {
+        inn.batterStats[incomingPlayer.id] = createEmptyBatterStat(incomingPlayer.id);
+        if (!inn.battingOrder.includes(incomingPlayer.id)) {
+          inn.battingOrder.push(incomingPlayer.id);
+        }
+      }
+    }
+    if (inn.nonStrikerId === outgoingPlayerId) {
+      inn.nonStrikerId = incomingPlayer.id;
+      if (!inn.batterStats[incomingPlayer.id]) {
+        inn.batterStats[incomingPlayer.id] = createEmptyBatterStat(incomingPlayer.id);
+        if (!inn.battingOrder.includes(incomingPlayer.id)) {
+          inn.battingOrder.push(incomingPlayer.id);
+        }
+      }
+    }
+    if (inn.currentBowlerId === outgoingPlayerId && !inn.needsNextBowler) {
+      inn.currentBowlerId = incomingPlayer.id;
+      if (!inn.bowlerStats[incomingPlayer.id]) {
+        inn.bowlerStats[incomingPlayer.id] = createEmptyBowlerStat(incomingPlayer.id);
+        if (!inn.bowlerOrder.includes(incomingPlayer.id)) {
+          inn.bowlerOrder.push(incomingPlayer.id);
+        }
+      }
+    }
+  }
+
+  return cloned;
+}
+
 export interface PlayerAggregateStats {
   matches: number;
   runs: number;
@@ -1135,6 +1237,7 @@ export interface PlayerMatchAppearance {
   opponentTeamShort: string;
   isCaptain: boolean;
   isViceCaptain?: boolean;
+  isWicketKeeper?: boolean;
   batted: boolean;
   runs: number;
   balls: number;
@@ -1334,6 +1437,7 @@ export function getPlayerDetailedBreakdown(
       opponentTeamShort: oppTeam.shortName,
       isCaptain: playerTeam.captainId === playerId,
       isViceCaptain: playerTeam.viceCaptainId === playerId,
+      isWicketKeeper: playerTeam.wicketKeeperId === playerId,
       batted,
       runs,
       balls,

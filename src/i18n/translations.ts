@@ -386,6 +386,34 @@ export interface Translations {
   maxOversPerBowlerLabel: string;
   noLimitLabel: string;
   maxOversPerBowlerHint: string;
+  catcherLabel: string;
+  catcherHint: string;
+  catcherSkippedHint: string;
+  keeperStumpHint: string;
+  wicketKeeperLabel: string;
+  setWicketKeeper: string;
+  clearWicketKeeper: string;
+  replacePlayerBtn: string;
+  replacePlayerTitle: string;
+  replacePlayerSub: string;
+  replacePlayerTab: string;
+  teamRolesTab: string;
+  selectTeamLabel: string;
+  outgoingPlayerLabel: string;
+  incomingFreePlayerLabel: string;
+  noFreePlayersHint: string;
+  confirmReplaceBtn: string;
+  transferRolesLabel: string;
+  lockedLabel: string;
+  freePlayersCountSuffix: string;
+  playerDetailsLabel: string;
+  freePoolBadge: string;
+  editPlayerBtn: string;
+  deletePlayerBtn: string;
+  replaceSuccessNote: string;
+  rolesSavedNote: string;
+  clearTeamSelection: string;
+  playerCountSuffix: string;
 }
 
 const RAW_DICTIONARY: Record<keyof Translations, [string, string]> = {
@@ -403,8 +431,8 @@ const RAW_DICTIONARY: Record<keyof Translations, [string, string]> = {
   navScorecardShort: ['Card', 'কার্ড'],
   navHistory: ['History', 'ম্যাচ ইতিহাস'],
   navHistoryShort: ['History', 'ইতিহাস'],
-  navSquads: ['Squads', 'দল ও খেলোয়াড়'],
-  navSquadsShort: ['Squads', 'দল'],
+  navSquads: ['Players', 'খেলোয়াড়'],
+  navSquadsShort: ['Players', 'খেলোয়াড়'],
   navSetup: ['Setup', 'সেটআপ'],
   navSetupShort: ['Setup', 'সেটআপ'],
 
@@ -572,10 +600,10 @@ const RAW_DICTIONARY: Record<keyof Translations, [string, string]> = {
   yesDelete: ['Yes, Delete', 'হ্যাঁ, মুছুন'],
   no: ['No', 'না'],
 
-  squadsTitle: ['Teams & Players', 'দল ও খেলোয়াড় তালিকা'],
+  squadsTitle: ['Players', 'খেলোয়াড় তালিকা'],
   squadsSub: [
-    'Manage players with photo, age, role & career stats',
-    'ছবি, বয়স, ভূমিকা ও ক্যারিয়ার পরিসংখ্যানসহ দল সাজান',
+    'All players in one serial list — tap any player to view profile & stats',
+    'সব খেলোয়াড় এক তালিকায় — প্রোফাইল ও পরিসংখ্যান দেখতে ট্যাপ করুন',
   ],
   addPlayer: ['Add Player', 'নতুন খেলোয়াড়'],
   editTeamName: ['Edit Team', 'দলের নাম এডিট'],
@@ -674,8 +702,8 @@ const RAW_DICTIONARY: Record<keyof Translations, [string, string]> = {
   selectPlayersBtn: ['Select Players', 'খেলোয়াড় বাছুন'],
   checklistTitle: ['Select Match Squads', 'ম্যাচের স্কোয়াড বাছুন'],
   checklistSub: [
-    'Assign players from your saved pool to Forensic Fighters, Combined Riders, Bench, Captain & Vice Captain',
-    'সংরক্ষিত তালিকা থেকে Forensic Fighters, Combined Riders, বেঞ্চ, ক্যাপ্টেন ও সহ-অধিনায়ক নির্ধারণ করুন',
+    'Select players from the full Players list. Selected players lock automatically for the other team.',
+    'সম্পূর্ণ খেলোয়াড় তালিকা থেকে বাছুন। এক দলে নেওয়া খেলোয়াড় অন্য দলের জন্য লক হয়ে যাবে।',
   ],
   searchPlayersPlaceholder: ['Search players by name or role...', 'নাম বা ভূমিকা দিয়ে খুঁজুন...'],
   playingBadge: ['Playing', 'মূল একাদশ'],
@@ -1031,6 +1059,52 @@ const RAW_DICTIONARY: Record<keyof Translations, [string, string]> = {
     'Blocks a bowler from bowling again in the same innings once they complete this many overs.',
     'একজন বোলার এই সংখ্যক ওভার সম্পন্ন করলে একই ইনিংসে আর বল করতে পারবেন না।',
   ],
+  catcherLabel: ['Catcher', 'ক্যাচ ধরেন'],
+  catcherHint: [
+    'Select the fielder who took the catch',
+    'যে ফিল্ডার ক্যাচ নিয়েছেন তাকে নির্বাচন করুন',
+  ],
+  catcherSkippedHint: [
+    'No catcher selected — scorecard will show c ?',
+    'ক্যাচার নির্বাচন করা হয়নি — স্কোরকার্ডে c ? দেখাবে',
+  ],
+  keeperStumpHint: [
+    'Wicket keeper is pre-selected when assigned',
+    'উইকেট কিপার নির্ধারিত থাকলে নিজে থেকে নির্বাচিত হবে',
+  ],
+  wicketKeeperLabel: ['Wicket Keeper', 'উইকেট কিপার'],
+  setWicketKeeper: ['Set WK', 'WK করুন'],
+  clearWicketKeeper: ['Remove WK', 'WK বাদ'],
+  replacePlayerBtn: ['Replace / WK', 'বদল / WK'],
+  replacePlayerTitle: ['Replace Player & Team Roles', 'খেলোয়াড় বদল ও দলের ভূমিকা'],
+  replacePlayerSub: [
+    'Bring in a free player for someone sick/unavailable, or update C / VC / WK manually.',
+    'অসুস্থ বা অনুপস্থিত খেলোয়াড়ের জায়গায় ফ্রি খেলোয়াড় নিন অথবা C / VC / WK ঠিক করুন।',
+  ],
+  replacePlayerTab: ['Replace Player', 'খেলোয়াড় বদল'],
+  teamRolesTab: ['C / VC / WK', 'C / VC / WK'],
+  selectTeamLabel: ['Team', 'দল'],
+  outgoingPlayerLabel: ['Outgoing Player (Sick / Unavailable)', 'বাদ পড়া খেলোয়াড় (অসুস্থ / অনুপস্থিত)'],
+  incomingFreePlayerLabel: ['Incoming Free Player', 'নতুন ফ্রি খেলোয়াড়'],
+  noFreePlayersHint: [
+    'No free players available. Add a new player in the Players tab first.',
+    'কোনো ফ্রি খেলোয়াড় নেই। আগে Players ট্যাবে নতুন খেলোয়াড় যোগ করুন।',
+  ],
+  confirmReplaceBtn: ['Confirm Replacement', 'বদল নিশ্চিত করুন'],
+  transferRolesLabel: [
+    'Move C / VC / WK role if outgoing player holds it',
+    'বাদ পড়া খেলোয়াড়ের C / VC / WK ভূমিকা নতুন খেলোয়াড়ে দিন',
+  ],
+  lockedLabel: ['Locked', 'লকড'],
+  freePlayersCountSuffix: ['free', 'জন ফ্রি'],
+  playerDetailsLabel: ['Player Details', 'খেলোয়াড়ের বিবরণ'],
+  freePoolBadge: ['Pool', 'তালিকা'],
+  editPlayerBtn: ['Edit', 'এডিট'],
+  deletePlayerBtn: ['Delete', 'মুছুন'],
+  replaceSuccessNote: ['Player replaced in the match.', 'খেলোয়াড় সফলভাবে বদল হয়েছে।'],
+  rolesSavedNote: ['Team roles updated.', 'দলের ভূমিকা আপডেট হয়েছে।'],
+  clearTeamSelection: ['Clear Team', 'দল খালি করুন'],
+  playerCountSuffix: ['players', 'জন খেলোয়াড়'],
 };
 
 const BANGLA_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];

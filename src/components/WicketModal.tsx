@@ -9,8 +9,9 @@ import {
   getTeamById,
   isPlayerCaptain,
   isPlayerViceCaptain,
+  isPlayerWicketKeeper,
 } from '../utils/cricketEngine';
-import { CaptainBadge, ViceCaptainBadge } from './CaptainBadge';
+import { CaptainBadge, ViceCaptainBadge, WicketKeeperBadge } from './CaptainBadge';
 import { PlayerAvatar } from './PlayerAvatar';
 
 interface WicketModalProps {
@@ -123,6 +124,11 @@ export function WicketModal({ match, t, onClose, onConfirm }: WicketModalProps) 
                         setDismissedSide('striker');
                         setRunsOffBat(0);
                       }
+                      if (item.type === 'Stumped' && bowlingTeam.wicketKeeperId) {
+                        setFielderId(bowlingTeam.wicketKeeperId);
+                      } else if (item.type === 'Caught' && fielderId === bowlingTeam.wicketKeeperId && !dismissalType) {
+                        setFielderId('');
+                      }
                     }}
                     className={`min-h-[48px] px-2.5 py-2 rounded-xl border text-center transition-colors cursor-pointer ${
                       active
@@ -214,28 +220,54 @@ export function WicketModal({ match, t, onClose, onConfirm }: WicketModalProps) 
           )}
 
           {needsFielder && (
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-2">
-                {t.fielderOptionalLabel}
+            <div className="rounded-xl bg-[#131e1a] border border-white/10 p-3.5 space-y-2">
+              <label className="block text-xs font-semibold text-slate-200">
+                {dismissalType === 'Caught'
+                  ? `${t.catcherLabel} (${bowlingTeam.shortName})`
+                  : dismissalType === 'Stumped'
+                  ? `${t.wicketKeeperLabel} (${bowlingTeam.shortName})`
+                  : t.fielderOptionalLabel}
               </label>
               <select
                 value={fielderId}
                 onChange={(e) => setFielderId(e.target.value)}
-                className="w-full min-h-[44px] rounded-xl bg-[#15201c] border border-white/15 px-3 text-sm text-white focus:outline-none focus:border-emerald-400"
+                className={`w-full min-h-[44px] rounded-xl bg-[#15201c] border px-3 text-sm text-white focus:outline-none ${
+                  dismissalType === 'Caught' && !fielderId
+                    ? 'border-amber-400/60 focus:border-amber-300'
+                    : 'border-white/15 focus:border-emerald-400'
+                }`}
               >
-                <option value="">{t.selectOptional}</option>
-                {activeBowlSquad.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                    {isPlayerCaptain(bowlingTeam, p.id)
-                      ? ' (C)'
-                      : isPlayerViceCaptain(bowlingTeam, p.id)
-                      ? ' (VC)'
-                      : ''}{' '}
-                    ({p.role})
-                  </option>
-                ))}
+                <option value="">
+                  {dismissalType === 'Caught'
+                    ? `-- ${t.catcherHint} --`
+                    : t.selectOptional}
+                </option>
+                {activeBowlSquad.map((p) => {
+                  const tags: string[] = [];
+                  if (isPlayerCaptain(bowlingTeam, p.id)) tags.push('C');
+                  else if (isPlayerViceCaptain(bowlingTeam, p.id)) tags.push('VC');
+                  if (isPlayerWicketKeeper(bowlingTeam, p.id)) tags.push('WK');
+                  const tagText = tags.length > 0 ? ` (${tags.join(', ')})` : '';
+                  const isBowler = p.id === inn.currentBowlerId;
+                  return (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                      {tagText}
+                      {dismissalType === 'Caught' && isBowler ? ' — c & b' : ''} ({p.role})
+                    </option>
+                  );
+                })}
               </select>
+              {dismissalType === 'Caught' && !fielderId && (
+                <p className="text-[11px] text-amber-300/90 bn-text">
+                  {t.catcherSkippedHint}
+                </p>
+              )}
+              {dismissalType === 'Stumped' && bowlingTeam.wicketKeeperId && (
+                <p className="text-[11px] text-teal-300/90 bn-text">
+                  {t.keeperStumpHint}
+                </p>
+              )}
             </div>
           )}
 
@@ -274,6 +306,7 @@ export function WicketModal({ match, t, onClose, onConfirm }: WicketModalProps) 
                             {isPlayerCaptain(battingTeam, p.id) && <CaptainBadge />}
                             {isPlayerViceCaptain(battingTeam, p.id) &&
                               !isPlayerCaptain(battingTeam, p.id) && <ViceCaptainBadge />}
+                            {isPlayerWicketKeeper(battingTeam, p.id) && <WicketKeeperBadge />}
                           </div>
                           <div className="text-[11px] text-slate-400">
                             {p.role} · {t.ageLabel} {p.age}

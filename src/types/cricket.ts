@@ -39,6 +39,7 @@ export interface Team {
   playingSize?: number;
   captainId?: string;
   viceCaptainId?: string;
+  wicketKeeperId?: string;
   benchPlayerIds?: string[];
 }
 

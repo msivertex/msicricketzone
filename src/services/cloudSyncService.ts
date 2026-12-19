@@ -24,6 +24,7 @@ export interface AccountWorkspaceData {
   match: MatchState;
   undoStack: MatchSnapshot[];
   matchHistory: MatchState[];
+  customPlayers?: Player[];
 }
 
 export type SyncStatus = 'saved_gmail' | 'offline_synced' | 'syncing' | 'local_only';
@@ -88,6 +89,7 @@ export function loadLocalAccountWorkspace(uid: string | null): AccountWorkspaceD
         match: parsed.match,
         undoStack: Array.isArray(parsed.undoStack) ? parsed.undoStack : [],
         matchHistory: Array.isArray(parsed.matchHistory) ? parsed.matchHistory : [],
+        ...(Array.isArray(parsed.customPlayers) ? { customPlayers: parsed.customPlayers } : {}),
       };
     }
   } catch {
@@ -203,6 +205,10 @@ export function mergeCloudTeamsIntoMatch(
       localTeam.viceCaptainId !== nextCaptainId
         ? localTeam.viceCaptainId
         : undefined;
+    const nextWicketKeeperId =
+      localTeam.wicketKeeperId && mergedIdSet.has(localTeam.wicketKeeperId)
+        ? localTeam.wicketKeeperId
+        : undefined;
 
     return {
       ...localTeam,
@@ -211,6 +217,7 @@ export function mergeCloudTeamsIntoMatch(
       accent: cloudTeam.accent || localTeam.accent,
       captainId: nextCaptainId,
       ...(nextViceCaptainId ? { viceCaptainId: nextViceCaptainId } : { viceCaptainId: undefined }),
+      ...(nextWicketKeeperId ? { wicketKeeperId: nextWicketKeeperId } : { wicketKeeperId: undefined }),
       ...(cleanedBench ? { benchPlayerIds: cleanedBench } : {}),
       players: sortPlayersByPoolOrder(mergedPlayers),
     };
@@ -553,3 +560,33 @@ export async function loadCloudTeamsAndPlayers(uid: string): Promise<Team[] | nu
     handleFirestoreError(error, OperationType.LIST, `${teamsPath} | ${playersPath}`);
   }
 }
+
+export async function loadCloudPoolPlayers(uid: string): Promise<Player[]> {
+  const playersPath = `users/${uid}/players`;
+  try {
+    const playersSnap = await getDocs(
+      query(collection(db, 'users', uid, 'players'), where('ownerId', '==', uid), limit(150))
+    );
+    const poolPlayers: Player[] = [];
+    playersSnap.forEach((docSnap) => {
+      const p = docSnap.data();
+      knownPlayerDocs.add(`users/${uid}/players/${docSnap.id}`);
+      if (String(p.teamId) === 'pool') {
+        poolPlayers.push({
+          id: p.id,
+          name: p.name,
+          age: p.age,
+          role: p.role,
+          battingStyle: p.battingStyle,
+          bowlingStyle: p.bowlingStyle,
+          photoUrl: p.photoUrl ?? '',
+          jerseyNumber: p.jerseyNumber ?? 0,
+        });
+      }
+    });
+    return sortPlayersByPoolOrder(poolPlayers);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, playersPath);
+  }
+}
+

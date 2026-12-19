@@ -17,9 +17,10 @@ import {
   getTeamById,
   isPlayerCaptain,
   isPlayerViceCaptain,
+  isPlayerWicketKeeper,
 } from '../utils/cricketEngine';
 import { exportMatchScorecardPdf } from '../utils/pdfExporter';
-import { CaptainBadge, ViceCaptainBadge } from './CaptainBadge';
+import { CaptainBadge, ViceCaptainBadge, WicketKeeperBadge } from './CaptainBadge';
 import { MatchChartsSection } from './MatchChartsSection';
 import { MatchCommentarySection } from './MatchCommentarySection';
 import { PlayerAvatar } from './PlayerAvatar';
@@ -231,6 +232,7 @@ export function ScorecardTab({ match, t }: ScorecardTabProps) {
                             {isPlayerCaptain(battingTeam, pid) && <CaptainBadge />}
                             {isPlayerViceCaptain(battingTeam, pid) &&
                               !isPlayerCaptain(battingTeam, pid) && <ViceCaptainBadge />}
+                            {isPlayerWicketKeeper(battingTeam, pid) && <WicketKeeperBadge />}
                             {pid === inn.strikerId && !inn.isCompleted && (
                               <span className="text-emerald-400 text-xs font-bold">
                                 *
@@ -282,13 +284,13 @@ export function ScorecardTab({ match, t }: ScorecardTabProps) {
             <div className="pt-2 border-t border-white/5 text-xs text-slate-400 leading-relaxed">
               <span className="text-slate-300 font-medium">{t.didNotBat}: </span>
               {didNotBat
-                .map((p) =>
-                  isPlayerCaptain(battingTeam, p.id)
-                    ? `${p.name} (C)`
-                    : isPlayerViceCaptain(battingTeam, p.id)
-                    ? `${p.name} (VC)`
-                    : p.name
-                )
+                .map((p) => {
+                  const tags: string[] = [];
+                  if (isPlayerCaptain(battingTeam, p.id)) tags.push('C');
+                  else if (isPlayerViceCaptain(battingTeam, p.id)) tags.push('VC');
+                  if (isPlayerWicketKeeper(battingTeam, p.id)) tags.push('WK');
+                  return tags.length > 0 ? `${p.name} (${tags.join(', ')})` : p.name;
+                })
                 .join(', ')}
             </div>
           )}
@@ -367,6 +369,7 @@ export function ScorecardTab({ match, t }: ScorecardTabProps) {
                             {isPlayerCaptain(bowlingTeam, bid) && <CaptainBadge />}
                             {isPlayerViceCaptain(bowlingTeam, bid) &&
                               !isPlayerCaptain(bowlingTeam, bid) && <ViceCaptainBadge />}
+                            {isPlayerWicketKeeper(bowlingTeam, bid) && <WicketKeeperBadge />}
                           </div>
                           <div className="text-[11px] text-slate-400">
                             {bowler?.bowlingStyle !== 'None'

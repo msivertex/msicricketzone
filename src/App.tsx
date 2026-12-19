@@ -6,6 +6,7 @@ import {
 } from 'firebase/auth';
 import {
   ArrowLeft,
+  ArrowLeftRight,
   Check,
   CheckCircle2,
   ClipboardList,
@@ -31,6 +32,7 @@ import { MatchHistoryTab } from './components/MatchHistoryTab';
 import { MatchSetupTab } from './components/MatchSetupTab';
 import { NewMatchModal } from './components/NewMatchModal';
 import { PWAInstallButton } from './components/PWAInstallButton';
+import { ReplacePlayerModal } from './components/ReplacePlayerModal';
 import { ScorecardTab } from './components/ScorecardTab';
 import { ScoringConsole } from './components/ScoringConsole';
 import { ShareLiveModal } from './components/ShareLiveModal';
@@ -67,6 +69,7 @@ import {
   deletePlayerFromCloud,
   ensureUserProfile,
   loadCloudMatches,
+  loadCloudPoolPlayers,
   loadCloudTeamsAndPlayers,
   loadLocalAccountWorkspace,
   mergeCloudTeamsIntoMatch,
@@ -105,6 +108,7 @@ import {
   endCurrentInningsManually,
   endMatchWithResult,
   getTeamById,
+  replaceMatchPlayer,
   setCurrentBowler,
   startSecondInnings,
   swapStrikeManually,
@@ -177,6 +181,7 @@ function createFreshWorkspace(
     match: demo.match,
     undoStack: [],
     matchHistory: [],
+    customPlayers: [],
   };
 }
 
@@ -225,6 +230,7 @@ function ScorerApp() {
   const [newMatchModalOpen, setNewMatchModalOpen] = useState(false);
   const [endInningsModalOpen, setEndInningsModalOpen] = useState(false);
   const [endMatchModalOpen, setEndMatchModalOpen] = useState(false);
+  const [replaceModalOpen, setReplaceModalOpen] = useState(false);
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [langMenuOpen, setLangMenuOpen] = useState(false);
   const [sharingLive, setSharingLive] = useState(false);
@@ -527,9 +533,10 @@ function ScorerApp() {
         );
         if (activeAuthUidRef.current !== reqUid) return;
 
-        const [cloudMatches, cloudTeams] = await Promise.all([
+        const [cloudMatches, cloudTeams, cloudPoolPlayers] = await Promise.all([
           loadCloudMatches(reqUid),
           loadCloudTeamsAndPlayers(reqUid),
+          loadCloudPoolPlayers(reqUid),
         ]);
         if (activeAuthUidRef.current !== reqUid) return;
 
@@ -650,6 +657,14 @@ function ScorerApp() {
               }
             : mergedMatch;
 
+        const mergedPoolMap = new Map<string, Player>();
+        for (const p of localAcct?.customPlayers ?? []) {
+          if (p?.id) mergedPoolMap.set(p.id, p);
+        }
+        for (const p of cloudPoolPlayers) {
+          if (p?.id) mergedPoolMap.set(p.id, p);
+        }
+
         const resolvedWorkspace: AccountWorkspaceData = {
           ownerUid: reqUid,
           hasStartedMatch: hasStartedRealLocalMatch,
@@ -657,6 +672,7 @@ function ScorerApp() {
           match: resolvedMatch,
           undoStack: hasStartedRealLocalMatch ? (localAcct?.undoStack ?? []) : [],
           matchHistory: mergedHistory,
+          customPlayers: Array.from(mergedPoolMap.values()),
         };
 
         skipNextCloudSaveRef.current = true;
@@ -785,11 +801,14 @@ function ScorerApp() {
           await syncPlayerToCloud(user.uid, p, team.id);
         }
       }
+      for (const p of workspace.customPlayers ?? []) {
+        await syncPlayerToCloud(user.uid, p, 'pool');
+      }
       setSyncStatus('saved_gmail');
     } catch {
       setSyncStatus('offline_synced');
     }
-  }, [user, match, workspace.hasStartedMatch]);
+  }, [user, match, workspace.hasStartedMatch, workspace.customPlayers]);
 
   const handleShareLive = useCallback(async () => {
     setSharingLive(true);
@@ -977,38 +996,11 @@ function ScorerApp() {
     setWicketModalOpen(false);
   };
 
-  const handleUpdateTeam = (
-    teamId: string,
-    name: string,
-    shortName: string
-  ) => {
-    let updatedTeam: Team | undefined;
-    setWorkspace((prev) => {
-      const nextTeams = prev.match.teams.map((tItem) => {
-        if (tItem.id !== teamId) return tItem;
-        updatedTeam = { ...tItem, name, shortName };
-        return updatedTeam;
-      }) as [Team, Team];
-      const nextMatch = { ...prev.match, teams: nextTeams };
-      return {
-        ...prev,
-        match: nextMatch,
-        matchHistory: prev.hasStartedMatch
-          ? upsertMatchInHistory(prev.matchHistory, nextMatch)
-          : prev.matchHistory,
-      };
-    });
-    if (user && updatedTeam) {
-      syncTeamToCloud(user.uid, updatedTeam).catch(() =>
-        setSyncStatus('offline_synced')
-      );
-    }
-  };
-
   const handleUpdateTeamLeadership = (
     teamId: string,
     captainId: string,
-    viceCaptainId?: string
+    viceCaptainId?: string,
+    wicketKeeperId?: string
   ) => {
     setWorkspace((prev) => {
       const nextTeams = prev.match.teams.map((tItem) => {
@@ -1016,10 +1008,12 @@ function ScorerApp() {
         const cleanCap = captainId || undefined;
         const cleanVc =
           viceCaptainId && viceCaptainId !== cleanCap ? viceCaptainId : undefined;
+        const cleanWk = wicketKeeperId || undefined;
         return {
           ...tItem,
           captainId: cleanCap,
           viceCaptainId: cleanVc,
+          wicketKeeperId: cleanWk,
         };
       }) as [Team, Team];
       const nextMatch = { ...prev.match, teams: nextTeams };
@@ -1033,48 +1027,68 @@ function ScorerApp() {
     });
   };
 
-  const handleSavePlayer = (
-    teamId: string,
-    player: Player,
-    isNew: boolean
-  ) => {
+  const handleSavePlayer = (player: Player, isNew: boolean) => {
+    let cloudTeamId = 'pool';
+    const currentTeam = match.teams.find((tm) =>
+      tm.players.some((p) => p.id === player.id)
+    );
+    if (!isNew && currentTeam) {
+      cloudTeamId = currentTeam.id;
+    }
+
     setWorkspace((prev) => {
-      const nextTeams = prev.match.teams.map((tItem) => {
-        if (tItem.id !== teamId) return tItem;
-        const players = isNew
-          ? [...tItem.players, player]
-          : tItem.players.map((p) => (p.id === player.id ? player : p));
-        return { ...tItem, players };
-      }) as [Team, Team];
+      const existingCustom = prev.customPlayers ?? [];
+      if (isNew) {
+        return {
+          ...prev,
+          customPlayers: [...existingCustom, player],
+        };
+      }
+
+      const nextTeams = prev.match.teams.map((tItem) => ({
+        ...tItem,
+        players: tItem.players.map((p) => (p.id === player.id ? player : p)),
+      })) as [Team, Team];
       const nextMatch = { ...prev.match, teams: nextTeams };
+      const inCustom = existingCustom.some((p) => p.id === player.id);
+      const nextCustom = inCustom
+        ? existingCustom.map((p) => (p.id === player.id ? player : p))
+        : existingCustom;
+
       return {
         ...prev,
         match: nextMatch,
+        customPlayers: nextCustom,
         matchHistory: prev.hasStartedMatch
           ? upsertMatchInHistory(prev.matchHistory, nextMatch)
           : prev.matchHistory,
       };
     });
+
     if (user) {
-      syncPlayerToCloud(user.uid, player, teamId).catch(() =>
+      syncPlayerToCloud(user.uid, player, cloudTeamId).catch(() =>
         setSyncStatus('offline_synced')
       );
     }
   };
 
-  const handleDeletePlayer = (teamId: string, playerId: string) => {
+  const handleDeletePlayer = (playerId: string) => {
     setWorkspace((prev) => {
-      const nextTeams = prev.match.teams.map((tItem) => {
-        if (tItem.id !== teamId) return tItem;
-        return {
-          ...tItem,
-          players: tItem.players.filter((p) => p.id !== playerId),
-        };
-      }) as [Team, Team];
+      const nextTeams = prev.match.teams.map((tItem) => ({
+        ...tItem,
+        players: tItem.players.filter((p) => p.id !== playerId),
+        captainId: tItem.captainId === playerId ? undefined : tItem.captainId,
+        viceCaptainId:
+          tItem.viceCaptainId === playerId ? undefined : tItem.viceCaptainId,
+        wicketKeeperId:
+          tItem.wicketKeeperId === playerId ? undefined : tItem.wicketKeeperId,
+        benchPlayerIds: tItem.benchPlayerIds?.filter((id) => id !== playerId),
+      })) as [Team, Team];
       const nextMatch = { ...prev.match, teams: nextTeams };
       return {
         ...prev,
         match: nextMatch,
+        customPlayers: (prev.customPlayers ?? []).filter((p) => p.id !== playerId),
         matchHistory: prev.hasStartedMatch
           ? upsertMatchInHistory(prev.matchHistory, nextMatch)
           : prev.matchHistory,
@@ -1085,6 +1099,44 @@ function ScorerApp() {
         setSyncStatus('offline_synced')
       );
     }
+  };
+
+  const handleReplaceMatchPlayer = (params: {
+    teamId: string;
+    outgoingPlayerId: string;
+    incomingPlayer: Player;
+    transferRoles: boolean;
+  }) => {
+    setWorkspace((prev) => {
+      const outgoingPlayer = prev.match.teams
+        .find((tm) => tm.id === params.teamId)
+        ?.players.find((p) => p.id === params.outgoingPlayerId);
+
+      const nextMatch = replaceMatchPlayer(
+        prev.match,
+        params.teamId,
+        params.outgoingPlayerId,
+        params.incomingPlayer,
+        params.transferRoles
+      );
+      if (nextMatch === prev.match) return prev;
+
+      const existingCustom = prev.customPlayers ?? [];
+      const nextCustom =
+        outgoingPlayer && !existingCustom.some((p) => p.id === outgoingPlayer.id)
+          ? [...existingCustom, outgoingPlayer]
+          : existingCustom;
+
+      return {
+        ...prev,
+        match: nextMatch,
+        customPlayers: nextCustom,
+        undoStack: [],
+        matchHistory: prev.hasStartedMatch
+          ? upsertMatchInHistory(prev.matchHistory, nextMatch)
+          : prev.matchHistory,
+      };
+    });
   };
 
   const handleUpdateRules = (rules: MatchRules) => {
@@ -1248,6 +1300,9 @@ function ScorerApp() {
           matchHistory: Array.isArray(parsed.matchHistory)
             ? parsed.matchHistory
             : [parsed.match],
+          ...(Array.isArray(parsed.customPlayers)
+            ? { customPlayers: parsed.customPlayers }
+            : {}),
         });
         if (user) {
           saveMatchToCloud(user.uid, parsed.match).catch(() => {});
@@ -1597,7 +1652,16 @@ function ScorerApp() {
                 </button>
 
                 {(match.status === 'live' || match.status === 'innings_break') && (
-                  <div className="grid grid-cols-2 sm:flex items-center gap-2">
+                  <div className="grid grid-cols-2 sm:flex items-center gap-2 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => setReplaceModalOpen(true)}
+                      className="min-h-[42px] px-3 sm:px-4 py-2 rounded-xl border border-teal-500/45 bg-teal-500/10 hover:bg-teal-500/20 text-teal-300 font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer col-span-2 sm:col-span-1"
+                    >
+                      <ArrowLeftRight className="w-4 h-4 shrink-0" />
+                      <span>{t.replacePlayerBtn}</span>
+                    </button>
+
                     {match.status === 'live' && (
                       <button
                         type="button"
@@ -1687,10 +1751,10 @@ function ScorerApp() {
           <SquadDirectoryTab
             match={match}
             allMatches={matchHistory}
+            customPlayers={workspace.customPlayers ?? []}
+            hasActiveMatch={workspace.hasStartedMatch}
             language={language}
             t={t}
-            onUpdateTeam={handleUpdateTeam}
-            onUpdateTeamLeadership={handleUpdateTeamLeadership}
             onSavePlayer={handleSavePlayer}
             onDeletePlayer={handleDeletePlayer}
           />
@@ -1812,12 +1876,23 @@ function ScorerApp() {
       {newMatchModalOpen && (
         <NewMatchModal
           teams={match.teams}
-          playerPool={collectPlayerPool(match, matchHistory)}
+          playerPool={collectPlayerPool(match, matchHistory, workspace.customPlayers ?? [])}
           currentRules={match.rules}
           language={language}
           t={t}
           onClose={() => setNewMatchModalOpen(false)}
           onCreateMatch={handleCreateNewMatch}
+        />
+      )}
+
+      {replaceModalOpen && (
+        <ReplacePlayerModal
+          match={match}
+          playerPool={collectPlayerPool(match, matchHistory, workspace.customPlayers ?? [])}
+          t={t}
+          onClose={() => setReplaceModalOpen(false)}
+          onReplacePlayer={handleReplaceMatchPlayer}
+          onUpdateTeamLeadership={handleUpdateTeamLeadership}
         />
       )}
 

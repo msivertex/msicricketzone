@@ -33,8 +33,18 @@ import {
   getPlayerDetailedBreakdown,
   getTeamById,
   isPlayerCaptain,
+  isPlayerViceCaptain,
+  isPlayerWicketKeeper,
   StatsPeriod,
 } from './cricketEngine';
+
+function formatPdfRoleTags(team: Team, playerId: string): string {
+  const tags: string[] = [];
+  if (isPlayerCaptain(team, playerId)) tags.push('C');
+  else if (isPlayerViceCaptain(team, playerId)) tags.push('VC');
+  if (isPlayerWicketKeeper(team, playerId)) tags.push('WK');
+  return tags.length > 0 ? ` (${tags.join(', ')})` : '';
+}
 
 // Standard A4 (210mm x 297mm) logical dimensions @ 96dpi rendered at 3.0x (~2382x3369 px, ~287 DPI)
 // Safe within iOS Safari's 16.7M px canvas cap while delivering razor-sharp print clarity.
@@ -1444,9 +1454,9 @@ function drawInningsSection(
 
     const isAtCrease =
       !inn.isCompleted && (pid === inn.strikerId || pid === inn.nonStrikerId);
-    const displayName = `${player?.name ?? 'Batter'}${
-      isPlayerCaptain(battingTeam, pid) ? ' (C)' : ''
-    }${pid === inn.strikerId && !inn.isCompleted ? ' ★' : ''}`;
+    const displayName = `${player?.name ?? 'Batter'}${formatPdfRoleTags(battingTeam, pid)}${
+      pid === inn.strikerId && !inn.isCompleted ? ' ★' : ''
+    }`;
     drawText(ctx, displayName, MARGIN + 48, builder.y + 15, {
       font: `700 17px ${FONT_UI}`,
       color: isAtCrease ? '#6ee7b7' : '#ffffff',
@@ -1498,7 +1508,7 @@ function drawInningsSection(
     inn.extras.wide + inn.extras.noball + inn.extras.bye + inn.extras.legbye;
   const didNotBat = getActivePlayingPlayers(battingTeam, match.rules.playersPerSide)
     .filter((p) => !inn.battingOrder.includes(p.id))
-    .map((p) => (isPlayerCaptain(battingTeam, p.id) ? `${p.name} (C)` : p.name));
+    .map((p) => `${p.name}${formatPdfRoleTags(battingTeam, p.id)}`);
   const benchList = getBenchPlayers(battingTeam).map((p) => p.name);
 
   {
@@ -1704,7 +1714,7 @@ function drawInningsSection(
       );
       drawText(
         ctx,
-        `${bowler?.name ?? 'Bowler'}${isPlayerCaptain(bowlingTeam, bid) ? ' (C)' : ''}`,
+        `${bowler?.name ?? 'Bowler'}${formatPdfRoleTags(bowlingTeam, bid)}`,
         MARGIN + 46,
         builder.y + 21,
         {

@@ -7,7 +7,7 @@ import {
 } from '../i18n/translations';
 import { MatchRules, MatchToss, Player, Team } from '../types/cricket';
 import { MATCH_OVER_PRESETS } from '../utils/cricketEngine';
-import { CaptainBadge, ViceCaptainBadge } from './CaptainBadge';
+import { CaptainBadge, ViceCaptainBadge, WicketKeeperBadge } from './CaptainBadge';
 import { CoinTossStage } from './CoinTossStage';
 import {
   DraftSquadAssignment,
@@ -40,27 +40,24 @@ interface NewMatchModalProps {
   }) => void;
 }
 
-function buildInitialDraft(team: Team, fallbackSize: number): DraftSquadAssignment {
-  const benchSet = new Set(team.benchPlayerIds ?? []);
-  const size = Math.max(6, Math.min(15, team.playingSize ?? fallbackSize));
-  const playingIds = team.players
-    .filter((p) => !benchSet.has(p.id))
-    .slice(0, size)
-    .map((p) => p.id);
-  const benchIds = team.players
-    .filter((p) => benchSet.has(p.id))
-    .map((p) => p.id);
-  const captainId =
-    team.captainId && playingIds.includes(team.captainId)
-      ? team.captainId
-      : playingIds[0] ?? '';
-  const viceCaptainId =
-    team.viceCaptainId &&
-    playingIds.includes(team.viceCaptainId) &&
-    team.viceCaptainId !== captainId
-      ? team.viceCaptainId
-      : '';
-  return { playingIds, benchIds, captainId, viceCaptainId, playingSize: size };
+function buildEmptyDraft(fallbackSize: number): DraftSquadAssignment {
+  const size = Math.max(6, Math.min(15, fallbackSize));
+  return {
+    playingIds: [],
+    benchIds: [],
+    captainId: '',
+    viceCaptainId: '',
+    wicketKeeperId: '',
+    playingSize: size,
+  };
+}
+
+function formatRoleTags(team: Team, playerId: string): string {
+  const tags: string[] = [];
+  if (team.captainId === playerId) tags.push('C');
+  else if (team.viceCaptainId === playerId) tags.push('VC');
+  if (team.wicketKeeperId === playerId) tags.push('WK');
+  return tags.length > 0 ? ` (${tags.join(', ')})` : '';
 }
 
 export function NewMatchModal({
@@ -105,10 +102,10 @@ export function NewMatchModal({
   const [team2Short, setTeam2Short] = useState(teams[1].shortName);
 
   const [draft1, setDraft1] = useState<DraftSquadAssignment>(() =>
-    buildInitialDraft(teams[0], currentRules.playersPerSide)
+    buildEmptyDraft(currentRules.playersPerSide)
   );
   const [draft2, setDraft2] = useState<DraftSquadAssignment>(() =>
-    buildInitialDraft(teams[1], currentRules.playersPerSide)
+    buildEmptyDraft(currentRules.playersPerSide)
   );
 
   const [toss, setToss] = useState<MatchToss | null>(null);
@@ -144,6 +141,10 @@ export function NewMatchModal({
         draft1.viceCaptainId !== (draft1.captainId || playing[0]?.id)
           ? draft1.viceCaptainId
           : undefined,
+      wicketKeeperId:
+        draft1.wicketKeeperId && playing.some((p) => p.id === draft1.wicketKeeperId)
+          ? draft1.wicketKeeperId
+          : undefined,
       benchPlayerIds: bench.map((p) => p.id),
     };
   }, [teams, draft1, poolMap, team1Name, team1Short]);
@@ -166,6 +167,10 @@ export function NewMatchModal({
         draft2.viceCaptainId &&
         draft2.viceCaptainId !== (draft2.captainId || playing[0]?.id)
           ? draft2.viceCaptainId
+          : undefined,
+      wicketKeeperId:
+        draft2.wicketKeeperId && playing.some((p) => p.id === draft2.wicketKeeperId)
+          ? draft2.wicketKeeperId
           : undefined,
       benchPlayerIds: bench.map((p) => p.id),
     };
@@ -241,6 +246,9 @@ export function NewMatchModal({
                 (keep.includes(prev.captainId) ? prev.captainId : keep[0] ?? '')
                 ? prev.viceCaptainId
                 : '',
+            wicketKeeperId: keep.includes(prev.wicketKeeperId)
+              ? prev.wicketKeeperId
+              : '',
           };
         }
         return { ...prev, playingSize: newSize };
@@ -264,6 +272,9 @@ export function NewMatchModal({
                 (keep.includes(prev.captainId) ? prev.captainId : keep[0] ?? '')
                 ? prev.viceCaptainId
                 : '',
+            wicketKeeperId: keep.includes(prev.wicketKeeperId)
+              ? prev.wicketKeeperId
+              : '',
           };
         }
         return { ...prev, playingSize: newSize };
@@ -339,6 +350,8 @@ export function NewMatchModal({
   const captain2 = poolMap.get(draft2.captainId);
   const viceCaptain1 = draft1.viceCaptainId ? poolMap.get(draft1.viceCaptainId) : undefined;
   const viceCaptain2 = draft2.viceCaptainId ? poolMap.get(draft2.viceCaptainId) : undefined;
+  const wicketKeeper1 = draft1.wicketKeeperId ? poolMap.get(draft1.wicketKeeperId) : undefined;
+  const wicketKeeper2 = draft2.wicketKeeperId ? poolMap.get(draft2.wicketKeeperId) : undefined;
 
   return (
     <div
@@ -553,6 +566,7 @@ export function NewMatchModal({
                       draft: draft1,
                       captain: captain1,
                       viceCaptain: viceCaptain1,
+                      wicketKeeper: wicketKeeper1,
                       borderClass: 'border-emerald-500/35',
                       textClass: 'text-emerald-300',
                     },
@@ -566,6 +580,7 @@ export function NewMatchModal({
                       draft: draft2,
                       captain: captain2,
                       viceCaptain: viceCaptain2,
+                      wicketKeeper: wicketKeeper2,
                       borderClass: 'border-amber-500/35',
                       textClass: 'text-amber-300',
                     },
@@ -645,6 +660,17 @@ export function NewMatchModal({
                           <span className="font-semibold text-white flex items-center gap-1 min-w-0">
                             <span className="truncate">{tm.viceCaptain.name}</span>
                             <ViceCaptainBadge />
+                          </span>
+                        ) : (
+                          <span className="text-slate-500">{t.notSelected}</span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1.5 text-[11px] text-slate-300 min-w-0">
+                        <span className="text-slate-400 shrink-0">{t.wicketKeeperLabel}:</span>
+                        {tm.wicketKeeper ? (
+                          <span className="font-semibold text-white flex items-center gap-1 min-w-0">
+                            <span className="truncate">{tm.wicketKeeper.name}</span>
+                            <WicketKeeperBadge />
                           </span>
                         ) : (
                           <span className="text-slate-500">{t.notSelected}</span>
@@ -772,10 +798,15 @@ export function NewMatchModal({
                           </span>
                         </div>
                         <div className="text-xs sm:text-sm truncate">{tm.name}</div>
-                        {(cap || vc) && (
+                        {(cap || vc || tm.wicketKeeperId) && (
                           <div className="text-[10px] truncate mt-0.5 flex flex-wrap gap-x-2">
                             {cap && <span className="text-amber-300">C: {cap.name}</span>}
                             {vc && <span className="text-sky-300">VC: {vc.name}</span>}
+                            {tm.wicketKeeperId && poolMap.get(tm.wicketKeeperId) && (
+                              <span className="text-teal-300">
+                                WK: {poolMap.get(tm.wicketKeeperId)!.name}
+                              </span>
+                            )}
                           </div>
                         )}
                       </button>
@@ -797,11 +828,7 @@ export function NewMatchModal({
                     {batPlayingPlayers.map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.name}
-                        {battingTeam.captainId === p.id
-                          ? ' (C)'
-                          : battingTeam.viceCaptainId === p.id
-                          ? ' (VC)'
-                          : ''}
+                        {formatRoleTags(battingTeam, p.id)}
                       </option>
                     ))}
                   </select>
@@ -818,11 +845,7 @@ export function NewMatchModal({
                     {batPlayingPlayers.map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.name}
-                        {battingTeam.captainId === p.id
-                          ? ' (C)'
-                          : battingTeam.viceCaptainId === p.id
-                          ? ' (VC)'
-                          : ''}
+                        {formatRoleTags(battingTeam, p.id)}
                       </option>
                     ))}
                   </select>
@@ -841,12 +864,7 @@ export function NewMatchModal({
                   {bowlPlayingPlayers.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name}
-                      {bowlingTeam.captainId === p.id
-                        ? ' (C)'
-                        : bowlingTeam.viceCaptainId === p.id
-                        ? ' (VC)'
-                        : ''}{' '}
-                      ({p.role})
+                      {formatRoleTags(bowlingTeam, p.id)} ({p.role})
                     </option>
                   ))}
                 </select>

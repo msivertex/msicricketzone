@@ -2,7 +2,20 @@ import { useState } from 'react';
 import { X } from 'lucide-react';
 import { Translations } from '../i18n/translations';
 import { Team } from '../types/cricket';
-import { getActivePlayingPlayers, isPlayerCaptain } from '../utils/cricketEngine';
+import {
+  getActivePlayingPlayers,
+  isPlayerCaptain,
+  isPlayerViceCaptain,
+  isPlayerWicketKeeper,
+} from '../utils/cricketEngine';
+
+function formatRoleTags(team: Team, playerId: string): string {
+  const tags: string[] = [];
+  if (isPlayerCaptain(team, playerId)) tags.push('C');
+  else if (isPlayerViceCaptain(team, playerId)) tags.push('VC');
+  if (isPlayerWicketKeeper(team, playerId)) tags.push('WK');
+  return tags.length > 0 ? ` (${tags.join(', ')})` : '';
+}
 
 interface StartInningsModalProps {
   title: string;
@@ -79,7 +92,7 @@ export function StartInningsModal({
               {batSquad.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
-                  {isPlayerCaptain(battingTeam, p.id) ? ' (C)' : ''} ({p.role})
+                  {formatRoleTags(battingTeam, p.id)} ({p.role})
                 </option>
               ))}
             </select>
@@ -97,7 +110,7 @@ export function StartInningsModal({
               {batSquad.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
-                  {isPlayerCaptain(battingTeam, p.id) ? ' (C)' : ''} ({p.role})
+                  {formatRoleTags(battingTeam, p.id)} ({p.role})
                 </option>
               ))}
             </select>
@@ -120,7 +133,7 @@ export function StartInningsModal({
               {bowlSquad.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
-                  {isPlayerCaptain(bowlingTeam, p.id) ? ' (C)' : ''} (
+                  {formatRoleTags(bowlingTeam, p.id)} (
                   {p.bowlingStyle !== 'None' ? p.bowlingStyle : p.role})
                 </option>
               ))}
