@@ -18,7 +18,8 @@ import {
   isPlayerCaptain,
 } from '../utils/cricketEngine';
 
-const SHARE_MAP_KEY = 'msi_live_share_ids_v1';
+const LEGACY_SHARE_MAP_KEY = 'msi_live_share_ids_v1';
+const SHARE_MAP_KEY_PREFIX = 'msi_live_share_ids_v2_';
 // Keyed by `${ownerUid}:liveShares/${shareId}` so switching accounts never skips ownership check
 const knownShareDocs = new Set<string>();
 
@@ -97,9 +98,28 @@ function generateShareId(): string {
   return `msl_${rand}`;
 }
 
-function readShareMap(): Record<string, string> {
+function getShareMapKey(ownerUid?: string | null): string {
+  const scope = ownerUid ? sanitizeId(ownerUid) : 'guest';
+  return `${SHARE_MAP_KEY_PREFIX}${scope}`;
+}
+
+export function clearLiveShareSessionCaches(ownerUid?: string | null): void {
+  knownShareDocs.clear();
   try {
-    const raw = localStorage.getItem(SHARE_MAP_KEY);
+    localStorage.removeItem(LEGACY_SHARE_MAP_KEY);
+    if (ownerUid !== undefined) {
+      localStorage.removeItem(getShareMapKey(ownerUid));
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function readShareMap(ownerUid?: string | null): Record<string, string> {
+  try {
+    // Drop legacy unscoped share map so old account shareIds cannot leak across accounts
+    localStorage.removeItem(LEGACY_SHARE_MAP_KEY);
+    const raw = localStorage.getItem(getShareMapKey(ownerUid));
     if (!raw) return {};
     const parsed = JSON.parse(raw) as Record<string, string>;
     return parsed && typeof parsed === 'object' ? parsed : {};
@@ -108,37 +128,46 @@ function readShareMap(): Record<string, string> {
   }
 }
 
-function writeShareMap(map: Record<string, string>): void {
+function writeShareMap(map: Record<string, string>, ownerUid?: string | null): void {
   try {
-    localStorage.setItem(SHARE_MAP_KEY, JSON.stringify(map));
+    localStorage.setItem(getShareMapKey(ownerUid), JSON.stringify(map));
   } catch {
     // ignore storage quota errors
   }
 }
 
-export function getStoredShareId(matchId: string): string | null {
-  const map = readShareMap();
+export function getStoredShareId(
+  matchId: string,
+  ownerUid?: string | null
+): string | null {
+  const map = readShareMap(ownerUid);
   const existing = map[matchId];
   return typeof existing === 'string' && existing.length >= 4 ? existing : null;
 }
 
-export function getOrCreateShareId(matchId: string): string {
-  const map = readShareMap();
+export function getOrCreateShareId(
+  matchId: string,
+  ownerUid?: string | null
+): string {
+  const map = readShareMap(ownerUid);
   const existing = map[matchId];
   if (typeof existing === 'string' && /^[a-zA-Z0-9_-]{4,128}$/.test(existing)) {
     return existing;
   }
   const created = generateShareId();
   map[matchId] = created;
-  writeShareMap(map);
+  writeShareMap(map, ownerUid);
   return created;
 }
 
-function createAndStoreFreshShareId(matchId: string): string {
-  const map = readShareMap();
+function createAndStoreFreshShareId(
+  matchId: string,
+  ownerUid?: string | null
+): string {
+  const map = readShareMap(ownerUid);
   const created = generateShareId();
   map[matchId] = created;
-  writeShareMap(map);
+  writeShareMap(map, ownerUid);
   return created;
 }
 
@@ -183,7 +212,7 @@ export function buildLiveShareMessage(match: MatchState, url?: string): string {
   return lines.join('\n');
 }
 
-function buildLiveSharePayload(
+export function buildLiveSharePayload(
   uid: string,
   shareId: string,
   match: MatchState
@@ -338,7 +367,7 @@ function buildLiveSharePayload(
 
   return {
     shareId: sanitizeId(shareId),
-    ownerId: sanitizeId(uid),
+    ownerId: uid.trim(),
     matchId: sanitizeId(match.id),
     title: safeStr(match.title, 'MSI Cricket Match', 150),
     tournamentName: match.tournamentName?.trim()
@@ -391,11 +420,13 @@ export function classifyLiveShareError(
   const rawMessage = error instanceof Error ? error.message : String(error ?? '');
   let parsedError = rawMessage;
   let opContext = '';
+  let missingAuth = false;
   try {
     const parsed = JSON.parse(rawMessage) as {
       error?: string;
       operationType?: string;
       path?: string | null;
+      authInfo?: { userId?: string | null };
     };
     if (typeof parsed?.error === 'string' && parsed.error.trim()) {
       parsedError = parsed.error;
@@ -403,21 +434,24 @@ export function classifyLiveShareError(
     if (parsed?.operationType && parsed?.path) {
       opContext = ` [${parsed.operationType} ${parsed.path}]`;
     }
+    if (parsed?.authInfo && !parsed.authInfo.userId) {
+      missingAuth = true;
+    }
   } catch {
     // not JSON-wrapped
   }
 
   const lower = parsedError.toLowerCase();
 
+  if (missingAuth || lower.includes('unauthenticated')) {
+    return lang === 'bn'
+      ? 'আপনার সাইন-ইন সেশন শেষ হয়ে গেছে। আবার Google দিয়ে সাইন ইন করুন।'
+      : 'Your sign-in session expired. Please sign in with Google again.';
+  }
   if (lower.includes('permission') || lower.includes('insufficient')) {
     return lang === 'bn'
       ? `অনুমতির সমস্যা হয়েছে (permission-denied)${opContext}। Google অ্যাকাউন্ট থেকে সাইন আউট করে আবার সাইন ইন করুন অথবা পরে চেষ্টা করুন।`
       : `Permission was denied by Firestore (permission-denied)${opContext}. Please sign out and sign back in with Google, or check that the database rules are deployed.`;
-  }
-  if (lower.includes('unauthenticated')) {
-    return lang === 'bn'
-      ? 'আপনার সাইন-ইন সেশন শেষ হয়ে গেছে। আবার Google দিয়ে সাইন ইন করুন।'
-      : 'Your sign-in session expired. Please sign in with Google again.';
   }
   if (lower.includes('quota') || lower.includes('resource-exhausted')) {
     return lang === 'bn'
@@ -451,10 +485,22 @@ export async function publishLiveShareSnapshot(
   shareId: string,
   match: MatchState
 ): Promise<string> {
-  let ownerUid = sanitizeId(auth.currentUser?.uid || uid);
+  const liveUser = auth.currentUser;
+  if (!liveUser || !liveUser.uid) {
+    handleFirestoreError(
+      new Error('unauthenticated: Sign in with Google to publish a live link.'),
+      OperationType.CREATE,
+      `liveShares/${sanitizeId(shareId)}`
+    );
+  }
+  // Always use the live Firebase Auth UID verbatim so request.auth.uid == incoming().ownerId
+  let ownerUid = liveUser.uid;
+  if (uid && uid !== ownerUid) {
+    console.warn('Live share owner UID mismatch; using auth.currentUser.uid');
+  }
   let activeShareId = sanitizeId(shareId);
   if (activeShareId.length < 4) {
-    activeShareId = createAndStoreFreshShareId(match.id);
+    activeShareId = createAndStoreFreshShareId(match.id, ownerUid);
   }
   let path = `liveShares/${activeShareId}`;
   let cacheKey = `${ownerUid}:${path}`;
@@ -462,7 +508,7 @@ export async function publishLiveShareSnapshot(
   let payload = buildLiveSharePayload(ownerUid, activeShareId, match);
 
   const rotateToFreshShareId = () => {
-    activeShareId = createAndStoreFreshShareId(match.id);
+    activeShareId = createAndStoreFreshShareId(match.id, ownerUid);
     path = `liveShares/${activeShareId}`;
     cacheKey = `${ownerUid}:${path}`;
     ref = doc(db, 'liveShares', activeShareId);
@@ -497,6 +543,28 @@ export async function publishLiveShareSnapshot(
       updatedAt: serverTimestamp(),
     });
 
+  const logWriteDiagnostics = (stage: string) => {
+    console.error('Live share write rejected:', stage, {
+      path,
+      exists,
+      authUid: auth.currentUser?.uid ?? null,
+      emailVerified: auth.currentUser?.emailVerified ?? null,
+      payloadKeys: Object.keys(payload),
+      shareId: payload.shareId,
+      ownerId: payload.ownerId,
+      matchId: payload.matchId,
+      status: payload.status,
+      oversLimit: payload.oversLimit,
+      target: payload.target,
+      currentInningsNumber: payload.currentInningsNumber,
+      currentOverNumber: payload.currentOverNumber,
+      runs: payload.runs,
+      wickets: payload.wickets,
+      legalBalls: payload.legalBalls,
+      thisOverLen: payload.thisOver.length,
+    });
+  };
+
   try {
     // Full setDoc (no merge) handles both create and update cleanly and strips any legacy fields
     await writeSnapshot();
@@ -504,11 +572,12 @@ export async function publishLiveShareSnapshot(
     return activeShareId;
   } catch (error) {
     if (isFirestoreErrorCode(error, 'permission-denied')) {
+      logWriteDiagnostics('initial');
       knownShareDocs.delete(cacheKey);
       try {
         if (auth.currentUser) {
           await auth.currentUser.getIdToken(true);
-          ownerUid = sanitizeId(auth.currentUser.uid);
+          ownerUid = auth.currentUser.uid;
           cacheKey = `${ownerUid}:${path}`;
           payload = buildLiveSharePayload(ownerUid, activeShareId, match);
         }
@@ -532,6 +601,7 @@ export async function publishLiveShareSnapshot(
         knownShareDocs.add(cacheKey);
         return activeShareId;
       } catch (retryError) {
+        logWriteDiagnostics('retry');
         handleFirestoreError(
           retryError,
           exists ? OperationType.UPDATE : OperationType.CREATE,

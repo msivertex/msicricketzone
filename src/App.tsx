@@ -60,6 +60,8 @@ import {
 } from './i18n/translations';
 import {
   AccountWorkspaceData,
+  clearFirestoreSessionCaches,
+  clearLocalAccountWorkspace,
   deleteMatchFromCloud,
   deletePlayerFromCloud,
   ensureUserProfile,
@@ -78,6 +80,7 @@ import {
   buildLiveShareMessage,
   buildLiveShareUrl,
   classifyLiveShareError,
+  clearLiveShareSessionCaches,
   getOrCreateShareId,
   getStoredShareId,
   publishLiveShareSnapshot,
@@ -158,19 +161,24 @@ function migrateWorkspaceRosterV4(
   };
 }
 
-function buildInitialGuestWorkspace(): AccountWorkspaceData {
-  const local = loadLocalAccountWorkspace(null);
-  if (local) {
-    return migrateWorkspaceRosterV4(local, 'guest');
-  }
+function createFreshWorkspace(
+  language: AppLanguage = 'en',
+  ownerUid: string | null = 'guest'
+): AccountWorkspaceData {
   const demo = createDemoMatchWithUndo();
-  markRosterV4Migrated('guest');
+  markRosterV4Migrated(ownerUid ?? 'guest');
   return {
-    language: 'en',
+    ownerUid: ownerUid ?? 'guest',
+    language,
     match: demo.match,
     undoStack: demo.undoStack,
     matchHistory: [demo.match],
   };
+}
+
+function buildInitialGuestWorkspace(): AccountWorkspaceData {
+  // Always boot unauthenticated/Guest state fresh at 0/0 with default FF/CR squads
+  return createFreshWorkspace('en', 'guest');
 }
 
 export default function App() {
@@ -230,6 +238,8 @@ function ScorerApp() {
   const liveSharePendingMatchRef = useRef<MatchState | null>(null);
   const skipNextCloudSaveRef = useRef(false);
   const prevUidRef = useRef<string | null>(null);
+  const activeAuthUidRef = useRef<string | null>(null);
+  const hydratingAuthRef = useRef(false);
   const langMenuRef = useRef<HTMLDivElement | null>(null);
   const workspaceRef = useRef<AccountWorkspaceData>(workspace);
   workspaceRef.current = workspace;
@@ -258,10 +268,17 @@ function ScorerApp() {
   const { match, undoStack, matchHistory, language } = workspace;
   const t = getTranslations(language);
 
-  // Sync workspace to per-account localStorage immediately on every change
+  // Sync workspace to per-account localStorage only when auth state and workspace owner match
   useEffect(() => {
-    saveLocalAccountWorkspace(user?.uid ?? null, workspace);
-  }, [workspace, user?.uid]);
+    if (!authReady || hydratingAuthRef.current) return;
+    const expectedOwner = user?.uid ?? 'guest';
+    if (workspace.ownerUid && workspace.ownerUid !== expectedOwner) return;
+    if (!user && !guestAccepted) return;
+    saveLocalAccountWorkspace(user?.uid ?? null, {
+      ...workspace,
+      ownerUid: expectedOwner,
+    });
+  }, [workspace, user, authReady, guestAccepted]);
 
   // Debounced Firestore sync when signed in
   useEffect(() => {
@@ -300,9 +317,10 @@ function ScorerApp() {
   const flushLiveShare = useCallback(
     async (overrideMatch?: MatchState) => {
       if (!authReady || !user || !navigator.onLine) return;
+      if (activeAuthUidRef.current !== user.uid) return;
       const targetMatch = overrideMatch ?? liveSharePendingMatchRef.current;
       if (!targetMatch) return;
-      const storedShareId = getStoredShareId(targetMatch.id);
+      const storedShareId = getStoredShareId(targetMatch.id, user.uid);
       if (!storedShareId) return;
 
       if (liveShareInFlightRef.current) {
@@ -321,7 +339,7 @@ function ScorerApp() {
       } finally {
         liveShareInFlightRef.current = false;
         const queued = liveSharePendingMatchRef.current;
-        if (queued && navigator.onLine) {
+        if (queued && navigator.onLine && activeAuthUidRef.current === user.uid) {
           void flushLiveShare(queued);
         }
       }
@@ -332,7 +350,7 @@ function ScorerApp() {
   // Keep already-shared live links updated within ~1-2s on every scored ball
   useEffect(() => {
     if (!authReady || !user) return;
-    const shareId = getStoredShareId(match.id);
+    const shareId = getStoredShareId(match.id, user.uid);
     if (!shareId) return;
 
     liveSharePendingMatchRef.current = match;
@@ -400,55 +418,104 @@ function ScorerApp() {
 
   // Listen to Firebase Auth state & hydrate per-account cloud + local data
   useEffect(() => {
+    const cancelPendingSyncTimers = () => {
+      if (cloudSaveTimerRef.current) {
+        window.clearTimeout(cloudSaveTimerRef.current);
+        cloudSaveTimerRef.current = null;
+      }
+      if (liveShareTimerRef.current) {
+        window.clearTimeout(liveShareTimerRef.current);
+        liveShareTimerRef.current = null;
+      }
+      liveSharePendingMatchRef.current = null;
+      liveShareFirstPendingRef.current = null;
+    };
+
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
-      setUser(firebaseUser);
-      setAuthReady(true);
+      cancelPendingSyncTimers();
 
       if (!firebaseUser) {
+        const hadSignedInUser = Boolean(prevUidRef.current);
+        const previousUid = prevUidRef.current;
         prevUidRef.current = null;
-        const guestData = buildInitialGuestWorkspace();
+        activeAuthUidRef.current = null;
+        hydratingAuthRef.current = false;
+
+        if (hadSignedInUser) {
+          if (previousUid) {
+            clearLocalAccountWorkspace(previousUid);
+            clearLiveShareSessionCaches(previousUid);
+          }
+          clearLocalAccountWorkspace(null);
+          clearLiveShareSessionCaches(null);
+          clearFirestoreSessionCaches();
+          setShareModalData(null);
+          setScorecardMatchId(null);
+          setActiveTab('live');
+          setGuestAccepted(false);
+        }
+
         skipNextCloudSaveRef.current = true;
-        setWorkspace(guestData);
+        setUser(null);
+        setAuthReady(true);
+        setWorkspace(createFreshWorkspace(workspaceRef.current.language, 'guest'));
         setSyncStatus('local_only');
         return;
       }
 
+      const reqUid = firebaseUser.uid;
       const switchedFromAnotherUser =
-        Boolean(prevUidRef.current) && prevUidRef.current !== firebaseUser.uid;
-      prevUidRef.current = firebaseUser.uid;
+        Boolean(prevUidRef.current) && prevUidRef.current !== reqUid;
+      if (switchedFromAnotherUser) {
+        const previousUid = prevUidRef.current;
+        if (previousUid) {
+          clearLocalAccountWorkspace(previousUid);
+          clearLiveShareSessionCaches(previousUid);
+        }
+        clearFirestoreSessionCaches();
+      }
+      // Always wipe Guest cache when transitioning into a signed-in Google account
+      clearLocalAccountWorkspace(null);
+      clearLiveShareSessionCaches(null);
+
+      prevUidRef.current = reqUid;
+      activeAuthUidRef.current = reqUid;
+      hydratingAuthRef.current = true;
 
       setAuthError(null);
+      setShareModalData(null);
+      setScorecardMatchId(null);
+      setActiveTab('live');
+      setUser(firebaseUser);
+      setAuthReady(true);
 
-      // Immediately load this Gmail account's local cache if available
-      const localAcct = loadLocalAccountWorkspace(firebaseUser.uid);
-      if (localAcct) {
-        skipNextCloudSaveRef.current = true;
-        setWorkspace(localAcct);
-      }
+      // Load ONLY this Gmail account's local cache; otherwise show a clean 0/0 FF/CR match while cloud loads.
+      // Never inherit Guest or another account's workspace.
+      const localAcct = loadLocalAccountWorkspace(reqUid);
+      const seedSource: AccountWorkspaceData = localAcct
+        ? migrateWorkspaceRosterV4(
+            { ...localAcct, ownerUid: reqUid },
+            reqUid
+          )
+        : createFreshWorkspace('en', reqUid);
 
+      skipNextCloudSaveRef.current = true;
+      setWorkspace(seedSource);
       setSyncStatus('syncing');
+
       try {
-        const cleanFallback = (): AccountWorkspaceData => {
-          const demo = createDemoMatchWithUndo();
-          return {
-            language: workspaceRef.current.language,
-            match: demo.match,
-            undoStack: demo.undoStack,
-            matchHistory: [demo.match],
-          };
-        };
-        const seedSource =
-          localAcct ?? (switchedFromAnotherUser ? cleanFallback() : workspaceRef.current);
         const cloudLang = await ensureUserProfile(
           firebaseUser,
           seedSource.language,
           seedSource.match.id
         );
+        if (activeAuthUidRef.current !== reqUid) return;
 
         const [cloudMatches, cloudTeams] = await Promise.all([
-          loadCloudMatches(firebaseUser.uid),
-          loadCloudTeamsAndPlayers(firebaseUser.uid),
+          loadCloudMatches(reqUid),
+          loadCloudTeamsAndPlayers(reqUid),
         ]);
+        if (activeAuthUidRef.current !== reqUid) return;
 
         // Detect legacy 22-player seed (dhk_*/ctg_*) in Firestore & replace cleanly once
         const cloudAllPlayers = cloudTeams
@@ -464,32 +531,28 @@ function ScorerApp() {
         let effectiveCloudTeams = cloudTeams;
         let effectiveCloudMatches = cloudMatches;
 
-        const wasV4Migrated = isRosterV4Migrated(firebaseUser.uid);
+        const wasV4Migrated = isRosterV4Migrated(reqUid);
 
         if (hasLegacyCloudPlayers && !hasNewPoolPlayers) {
-          // Delete stale legacy default player docs from Firestore
           for (const legacyP of cloudAllPlayers) {
             if (isLegacyPlayerId(legacyP.id)) {
-              await deletePlayerFromCloud(firebaseUser.uid, legacyP.id).catch(
-                () => {}
-              );
+              await deletePlayerFromCloud(reqUid, legacyP.id).catch(() => {});
             }
           }
-          // Delete stale legacy demo match from Firestore if it holds legacy IDs
           for (const m of cloudMatches) {
             if (m.id === 'match_demo_001' && matchHasLegacyPlayers(m)) {
-              await deleteMatchFromCloud(firebaseUser.uid, m.id).catch(() => {});
+              await deleteMatchFromCloud(reqUid, m.id).catch(() => {});
             }
           }
 
           const fresh = createDemoMatchWithUndo();
           for (const team of fresh.match.teams) {
-            await syncTeamToCloud(firebaseUser.uid, team);
+            await syncTeamToCloud(reqUid, team);
             for (const player of team.players) {
-              await syncPlayerToCloud(firebaseUser.uid, player, team.id);
+              await syncPlayerToCloud(reqUid, player, team.id);
             }
           }
-          await saveMatchToCloud(firebaseUser.uid, fresh.match);
+          await saveMatchToCloud(reqUid, fresh.match);
 
           effectiveCloudTeams = fresh.match.teams;
           effectiveCloudMatches = [
@@ -498,22 +561,21 @@ function ScorerApp() {
               (m) => !(m.id === 'match_demo_001' && matchHasLegacyPlayers(m))
             ),
           ];
-          markRosterV4Migrated(firebaseUser.uid);
+          markRosterV4Migrated(reqUid);
         } else if (!cloudTeams) {
-          // Seed clean 34-player teams & players on first sign-in for this account
+          // Seed clean 34-player FF/CR teams & players on first sign-in for this account
           for (const team of seedSource.match.teams) {
-            await syncTeamToCloud(firebaseUser.uid, team);
+            await syncTeamToCloud(reqUid, team);
             for (const player of team.players) {
-              await syncPlayerToCloud(firebaseUser.uid, player, team.id);
+              await syncPlayerToCloud(reqUid, player, team.id);
             }
           }
-          markRosterV4Migrated(firebaseUser.uid);
+          markRosterV4Migrated(reqUid);
         } else if (
           effectiveCloudTeams &&
           effectiveCloudTeams.length === 2 &&
           !wasV4Migrated
         ) {
-          // Safe one-time migration to Roster v4 (FF 16, CR 18, renames + 5 added players)
           const mig = applyRosterV4MigrationToTeams(
             effectiveCloudTeams as [Team, Team]
           );
@@ -521,26 +583,26 @@ function ScorerApp() {
             for (const tid of mig.changedTeamIds) {
               const tm = mig.teams.find((tItem) => tItem.id === tid);
               if (tm) {
-                await syncTeamToCloud(firebaseUser.uid, tm);
+                await syncTeamToCloud(reqUid, tm);
               }
             }
             for (const item of mig.changedPlayers) {
-              await syncPlayerToCloud(
-                firebaseUser.uid,
-                item.player,
-                item.teamId
-              );
+              await syncPlayerToCloud(reqUid, item.player, item.teamId);
             }
             effectiveCloudTeams = mig.teams;
           }
-          markRosterV4Migrated(firebaseUser.uid);
+          markRosterV4Migrated(reqUid);
         }
 
-        // Merge cloud matches with local account matches (excluding legacy demo match)
+        if (activeAuthUidRef.current !== reqUid) return;
+
+        // Strict account isolation: prefer ONLY this account's cloud matches (plus its own unsynced local cache if any)
         const mergedMap = new Map<string, MatchState>();
-        for (const m of seedSource.matchHistory) {
-          if (!(m.id === 'match_demo_001' && matchHasLegacyPlayers(m))) {
-            mergedMap.set(m.id, m);
+        if (localAcct) {
+          for (const m of localAcct.matchHistory) {
+            if (!(m.id === 'match_demo_001' && matchHasLegacyPlayers(m))) {
+              mergedMap.set(m.id, m);
+            }
           }
         }
         for (const m of effectiveCloudMatches) {
@@ -550,9 +612,11 @@ function ScorerApp() {
         }
 
         if (effectiveCloudMatches.length === 0) {
-          await saveMatchToCloud(firebaseUser.uid, seedSource.match);
+          await saveMatchToCloud(reqUid, seedSource.match);
           mergedMap.set(seedSource.match.id, seedSource.match);
         }
+
+        if (activeAuthUidRef.current !== reqUid) return;
 
         const mergedHistory = Array.from(mergedMap.values()).sort(
           (a, b) => b.createdAt - a.createdAt
@@ -560,13 +624,12 @@ function ScorerApp() {
         const preferredMatchId =
           hasLegacyCloudPlayers && !hasNewPoolPlayers
             ? 'match_demo_001'
-            : seedSource.match.id;
+            : localAcct?.match.id ?? mergedHistory[0]?.id ?? seedSource.match.id;
         const latestMatch =
           mergedHistory.find((m) => m.id === preferredMatchId) ??
           mergedHistory[0] ??
           seedSource.match;
 
-        // Merge cloudTeams into latestMatch if cloud has updated squad/player records
         const mergedMatch: MatchState =
           effectiveCloudTeams && effectiveCloudTeams.length === 2
             ? {
@@ -578,7 +641,6 @@ function ScorerApp() {
               }
             : latestMatch;
 
-        // Apply one-time v4 roster updates to active non-completed match when migrating
         const resolvedMatch: MatchState =
           !wasV4Migrated && mergedMatch.status !== 'completed'
             ? {
@@ -587,20 +649,31 @@ function ScorerApp() {
               }
             : mergedMatch;
 
-        skipNextCloudSaveRef.current = true;
-        setWorkspace({
+        const resolvedWorkspace: AccountWorkspaceData = {
+          ownerUid: reqUid,
           language: normalizeLanguage(cloudLang || seedSource.language),
           match: resolvedMatch,
           undoStack: localAcct?.undoStack ?? [],
           matchHistory: mergedHistory,
-        });
+        };
+
+        skipNextCloudSaveRef.current = true;
+        hydratingAuthRef.current = false;
+        saveLocalAccountWorkspace(reqUid, resolvedWorkspace);
+        setWorkspace(resolvedWorkspace);
         setSyncStatus('saved_gmail');
       } catch (err) {
+        if (activeAuthUidRef.current !== reqUid) return;
         const msg = err instanceof Error ? err.message : String(err);
         if (/quota|resource-exhausted/i.test(msg)) {
           console.error('Firestore quota exceeded during sync:', msg);
         }
+        hydratingAuthRef.current = false;
         setSyncStatus('offline_synced');
+      } finally {
+        if (activeAuthUidRef.current === reqUid) {
+          hydratingAuthRef.current = false;
+        }
       }
     });
 
@@ -636,13 +709,63 @@ function ScorerApp() {
   };
 
   const handleSignOut = async () => {
+    const signingOutUid = user?.uid ?? auth.currentUser?.uid ?? null;
+    const currentMatch = workspaceRef.current.match;
+
+    // Cancel pending debounced cloud/live-share timers before flushing
+    if (cloudSaveTimerRef.current) {
+      window.clearTimeout(cloudSaveTimerRef.current);
+      cloudSaveTimerRef.current = null;
+    }
+    if (liveShareTimerRef.current) {
+      window.clearTimeout(liveShareTimerRef.current);
+      liveShareTimerRef.current = null;
+    }
+    liveSharePendingMatchRef.current = null;
+    liveShareFirstPendingRef.current = null;
+
+    // Flush active match to cloud before wiping local data
+    if (
+      signingOutUid &&
+      navigator.onLine &&
+      !skipNextCloudSaveRef.current &&
+      !hydratingAuthRef.current &&
+      workspaceRef.current.ownerUid === signingOutUid
+    ) {
+      try {
+        await saveMatchToCloud(signingOutUid, currentMatch);
+      } catch {
+        // Proceed with sign-out even if flush fails offline/quota
+      }
+    }
+
+    // Clear all local personal match data and session caches so next account/guest starts clean
+    if (signingOutUid) {
+      clearLocalAccountWorkspace(signingOutUid);
+      clearLiveShareSessionCaches(signingOutUid);
+    }
+    clearLocalAccountWorkspace(null);
+    clearLiveShareSessionCaches(null);
+    clearFirestoreSessionCaches();
+
+    prevUidRef.current = null;
+    activeAuthUidRef.current = null;
+    hydratingAuthRef.current = false;
+    skipNextCloudSaveRef.current = true;
+
     try {
       await signOut(auth);
-      setAuthError(null);
-      setAccountModalOpen(false);
-      setGuestAccepted(false);
     } catch {
       // ignore
+    } finally {
+      setAuthError(null);
+      setAccountModalOpen(false);
+      setShareModalData(null);
+      setScorecardMatchId(null);
+      setActiveTab('live');
+      setGuestAccepted(false);
+      setSyncStatus('local_only');
+      setWorkspace(createFreshWorkspace(workspaceRef.current.language, 'guest'));
     }
   };
 
@@ -688,7 +811,7 @@ function ScorerApp() {
         return;
       }
 
-      const shareId = getOrCreateShareId(match.id);
+      const shareId = getOrCreateShareId(match.id, user.uid);
       try {
         const activeShareId = await publishLiveShareSnapshot(
           user.uid,
@@ -1191,7 +1314,15 @@ function ScorerApp() {
         onSignInRedirect={handleSignInRedirect}
         onDismissAuthError={handleDismissAuthError}
         onContinueAsGuest={() => {
+          clearLocalAccountWorkspace(null);
+          clearLiveShareSessionCaches(null);
           setAuthError(null);
+          setShareModalData(null);
+          setScorecardMatchId(null);
+          setActiveTab('live');
+          skipNextCloudSaveRef.current = true;
+          setWorkspace(createFreshWorkspace(language, 'guest'));
+          setSyncStatus('local_only');
           setGuestAccepted(true);
         }}
       />

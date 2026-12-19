@@ -18,6 +18,7 @@ import { MatchSnapshot, MatchState, Player, Team } from '../types/cricket';
 import { sortPlayersByPoolOrder } from '../utils/cricketEngine';
 
 export interface AccountWorkspaceData {
+  ownerUid?: string | null;
   language: AppLanguage;
   match: MatchState;
   undoStack: MatchSnapshot[];
@@ -50,14 +51,37 @@ export function clearLegacyAccountCaches(uid: string | null): void {
   }
 }
 
+export function clearFirestoreSessionCaches(): void {
+  knownMatchDocs.clear();
+  knownCompletedMatchDocs.clear();
+  knownTeamDocs.clear();
+  knownPlayerDocs.clear();
+}
+
+export function clearLocalAccountWorkspace(uid: string | null): void {
+  clearLegacyAccountCaches(uid);
+  try {
+    localStorage.removeItem(getAccountStorageKey(uid));
+  } catch {
+    // ignore storage access errors
+  }
+}
+
 export function loadLocalAccountWorkspace(uid: string | null): AccountWorkspaceData | null {
   clearLegacyAccountCaches(uid);
+  const expectedOwner = uid ?? 'guest';
   try {
     const raw = localStorage.getItem(getAccountStorageKey(uid));
     if (!raw) return null;
     const parsed = JSON.parse(raw) as AccountWorkspaceData;
+    // Reject and purge any cache stamped with a different account owner
+    if (parsed?.ownerUid && parsed.ownerUid !== expectedOwner) {
+      localStorage.removeItem(getAccountStorageKey(uid));
+      return null;
+    }
     if (parsed?.match?.teams?.length === 2 && parsed.match.innings?.[0]) {
       return {
+        ownerUid: expectedOwner,
         language: normalizeLanguage(parsed.language),
         match: parsed.match,
         undoStack: Array.isArray(parsed.undoStack) ? parsed.undoStack : [],
@@ -74,8 +98,15 @@ export function saveLocalAccountWorkspace(
   uid: string | null,
   data: AccountWorkspaceData
 ): void {
+  const expectedOwner = uid ?? 'guest';
   try {
-    localStorage.setItem(getAccountStorageKey(uid), JSON.stringify(data));
+    localStorage.setItem(
+      getAccountStorageKey(uid),
+      JSON.stringify({
+        ...data,
+        ownerUid: expectedOwner,
+      })
+    );
   } catch {
     // ignore storage quota errors
   }
