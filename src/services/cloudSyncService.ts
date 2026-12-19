@@ -25,6 +25,7 @@ export interface AccountWorkspaceData {
   undoStack: MatchSnapshot[];
   matchHistory: MatchState[];
   customPlayers?: Player[];
+  explicitRolePlayerIds?: string[];
 }
 
 export type SyncStatus = 'saved_gmail' | 'offline_synced' | 'syncing' | 'local_only';

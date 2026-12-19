@@ -24,6 +24,7 @@ export interface Player {
   name: string;
   age: number;
   role: PlayerRole;
+  roleSetByUser?: boolean;
   battingStyle: BattingStyle;
   bowlingStyle: BowlingStyle;
   photoUrl: string;

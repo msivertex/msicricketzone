@@ -13,13 +13,7 @@ import {
   PlayerRole,
   Team,
 } from '../types/cricket';
-import {
-  collectPlayerPool,
-  isPlayerCaptain,
-  isPlayerViceCaptain,
-  isPlayerWicketKeeper,
-} from '../utils/cricketEngine';
-import { CaptainBadge, ViceCaptainBadge, WicketKeeperBadge } from './CaptainBadge';
+import { collectPlayerPool } from '../utils/cricketEngine';
 import { PlayerAvatar } from './PlayerAvatar';
 import { PlayerProfileModal } from './PlayerProfileModal';
 
@@ -27,6 +21,7 @@ interface SquadDirectoryTabProps {
   match: MatchState;
   allMatches: MatchState[];
   customPlayers?: Player[];
+  explicitRolePlayerIds?: string[];
   hasActiveMatch?: boolean;
   language: AppLanguage;
   t: Translations;
@@ -78,6 +73,7 @@ export function SquadDirectoryTab({
   match,
   allMatches,
   customPlayers = [],
+  explicitRolePlayerIds = [],
   hasActiveMatch = false,
   language,
   t,
@@ -92,10 +88,18 @@ export function SquadDirectoryTab({
   const [pName, setPName] = useState('');
   const [pAge, setPAge] = useState(24);
   const [pJersey, setPJersey] = useState(10);
-  const [pRole, setPRole] = useState<PlayerRole>('All-rounder');
+  const [pRole, setPRole] = useState<PlayerRole | ''>('');
   const [pBatStyle, setPBatStyle] = useState<BattingStyle>('Right-hand Bat');
   const [pBowlStyle, setPBowlStyle] = useState<BowlingStyle>('None');
   const [pPhotoUrl, setPPhotoUrl] = useState('');
+
+  const explicitRoleSet = useMemo(
+    () => new Set(explicitRolePlayerIds),
+    [explicitRolePlayerIds]
+  );
+
+  const hasExplicitRole = (player: Player): boolean =>
+    Boolean(player.roleSetByUser || explicitRoleSet.has(player.id));
 
   // Deduplicate matches including active match for accurate lifetime career stats
   const uniqueMatches = useMemo(
@@ -134,7 +138,7 @@ export function SquadDirectoryTab({
     setPName('');
     setPAge(24);
     setPJersey(allPlayers.length + 1);
-    setPRole('All-rounder');
+    setPRole('');
     setPBatStyle('Right-hand Bat');
     setPBowlStyle('None');
     setPPhotoUrl('');
@@ -147,7 +151,7 @@ export function SquadDirectoryTab({
     setPName(p.name);
     setPAge(p.age);
     setPJersey(p.jerseyNumber);
-    setPRole(p.role);
+    setPRole(hasExplicitRole(p) ? p.role : '');
     setPBatStyle(p.battingStyle);
     setPBowlStyle(p.bowlingStyle);
     setPPhotoUrl(p.photoUrl);
@@ -169,6 +173,7 @@ export function SquadDirectoryTab({
     e.preventDefault();
     if (!pName.trim()) return;
 
+    const roleIsExplicit = pRole !== '';
     const player: Player = {
       id:
         editingPlayer?.id ??
@@ -176,7 +181,8 @@ export function SquadDirectoryTab({
       name: pName.trim(),
       age: Math.max(10, Math.min(75, Number(pAge) || 24)),
       jerseyNumber: Math.max(0, Math.min(999, Number(pJersey) || 0)),
-      role: pRole,
+      role: roleIsExplicit ? pRole : (editingPlayer?.role ?? 'All-rounder'),
+      roleSetByUser: roleIsExplicit,
       battingStyle: pBatStyle,
       bowlingStyle: pBowlStyle,
       photoUrl: pPhotoUrl.trim(),
@@ -192,7 +198,7 @@ export function SquadDirectoryTab({
     .filter(({ player }) =>
       q
         ? player.name.toLowerCase().includes(q) ||
-          player.role.toLowerCase().includes(q) ||
+          (hasExplicitRole(player) && player.role.toLowerCase().includes(q)) ||
           String(player.jerseyNumber).includes(q)
         : true
     );
@@ -263,13 +269,7 @@ export function SquadDirectoryTab({
         <div className="rounded-2xl bg-[#0e1613] border border-white/10 overflow-hidden divide-y divide-white/5">
           {filteredEntries.map(({ player, serial }) => {
             const activeTeam = findActiveTeamForPlayer(player.id);
-            const isCap = activeTeam ? isPlayerCaptain(activeTeam, player.id) : false;
-            const isVc = activeTeam
-              ? isPlayerViceCaptain(activeTeam, player.id) && !isCap
-              : false;
-            const isWk = activeTeam
-              ? isPlayerWicketKeeper(activeTeam, player.id)
-              : false;
+            const showRole = hasExplicitRole(player);
 
             return (
               <button
@@ -292,17 +292,12 @@ export function SquadDirectoryTab({
                       <span className="text-sm sm:text-base font-bold text-white truncate">
                         {player.name}
                       </span>
-                      {isCap && <CaptainBadge />}
-                      {isVc && <ViceCaptainBadge />}
-                      {isWk && <WicketKeeperBadge />}
                     </div>
-                    <div className="text-xs text-slate-400 truncate mt-0.5">
-                      {player.role}
-                      <span className="hidden sm:inline">
-                        {' '}
-                        · {t.ageLabel} {formatLocalizedNumber(player.age, language)}
-                      </span>
-                    </div>
+                    {showRole && (
+                      <div className="text-xs text-slate-400 truncate mt-0.5">
+                        {player.role}
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -346,7 +341,7 @@ export function SquadDirectoryTab({
                     id: 'preview',
                     name: pName || 'Player',
                     age: pAge,
-                    role: pRole,
+                    role: pRole || 'All-rounder',
                     battingStyle: pBatStyle,
                     bowlingStyle: pBowlStyle,
                     photoUrl: pPhotoUrl,
@@ -430,15 +425,20 @@ export function SquadDirectoryTab({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                  {t.roleLabel}
-                </label>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-xs font-semibold text-slate-300">
+                    {t.roleLabel}
+                  </label>
+                  <span className="text-[11px] text-slate-500">
+                    {pRole ? pRole : t.notSelected}
+                  </span>
+                </div>
                 <div className="grid grid-cols-2 gap-2">
                   {ROLES.map((r) => (
                     <button
                       key={r}
                       type="button"
-                      onClick={() => setPRole(r)}
+                      onClick={() => setPRole((prev) => (prev === r ? '' : r))}
                       className={`min-h-[42px] rounded-xl border text-xs font-semibold cursor-pointer ${
                         pRole === r
                           ? 'bg-emerald-500 text-slate-950 border-emerald-300 font-bold'

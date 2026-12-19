@@ -182,6 +182,7 @@ function createFreshWorkspace(
     undoStack: [],
     matchHistory: [],
     customPlayers: [],
+    explicitRolePlayerIds: [],
   };
 }
 
@@ -673,6 +674,7 @@ function ScorerApp() {
           undoStack: hasStartedRealLocalMatch ? (localAcct?.undoStack ?? []) : [],
           matchHistory: mergedHistory,
           customPlayers: Array.from(mergedPoolMap.values()),
+          explicitRolePlayerIds: localAcct?.explicitRolePlayerIds ?? [],
         };
 
         skipNextCloudSaveRef.current = true;
@@ -1038,10 +1040,19 @@ function ScorerApp() {
 
     setWorkspace((prev) => {
       const existingCustom = prev.customPlayers ?? [];
+      const existingExplicit = new Set(prev.explicitRolePlayerIds ?? []);
+      if (player.roleSetByUser) {
+        existingExplicit.add(player.id);
+      } else {
+        existingExplicit.delete(player.id);
+      }
+      const nextExplicitRoleIds = Array.from(existingExplicit);
+
       if (isNew) {
         return {
           ...prev,
           customPlayers: [...existingCustom, player],
+          explicitRolePlayerIds: nextExplicitRoleIds,
         };
       }
 
@@ -1059,6 +1070,7 @@ function ScorerApp() {
         ...prev,
         match: nextMatch,
         customPlayers: nextCustom,
+        explicitRolePlayerIds: nextExplicitRoleIds,
         matchHistory: prev.hasStartedMatch
           ? upsertMatchInHistory(prev.matchHistory, nextMatch)
           : prev.matchHistory,
@@ -1089,6 +1101,9 @@ function ScorerApp() {
         ...prev,
         match: nextMatch,
         customPlayers: (prev.customPlayers ?? []).filter((p) => p.id !== playerId),
+        explicitRolePlayerIds: (prev.explicitRolePlayerIds ?? []).filter(
+          (id) => id !== playerId
+        ),
         matchHistory: prev.hasStartedMatch
           ? upsertMatchInHistory(prev.matchHistory, nextMatch)
           : prev.matchHistory,
@@ -1302,6 +1317,9 @@ function ScorerApp() {
             : [parsed.match],
           ...(Array.isArray(parsed.customPlayers)
             ? { customPlayers: parsed.customPlayers }
+            : {}),
+          ...(Array.isArray(parsed.explicitRolePlayerIds)
+            ? { explicitRolePlayerIds: parsed.explicitRolePlayerIds }
             : {}),
         });
         if (user) {
@@ -1752,6 +1770,7 @@ function ScorerApp() {
             match={match}
             allMatches={matchHistory}
             customPlayers={workspace.customPlayers ?? []}
+            explicitRolePlayerIds={workspace.explicitRolePlayerIds ?? []}
             hasActiveMatch={workspace.hasStartedMatch}
             language={language}
             t={t}
